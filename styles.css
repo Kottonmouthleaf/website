@@ -44,6 +44,126 @@ a { color: var(--neon); text-decoration: none; }
   border-bottom: 1px solid var(--border);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-family: "Orbitron", sans-serif; font-weight: 800; color: var(--text); letter-spacing: .5px; }
+.brand-logo { height: 42px; width: auto; filter: drop-shadow(0 0 6px rgba(57,255,136,.6)); }
+.brand-fallback { font-size: 28px; color: var(--neon); text-shadow: 0 0 10px var(--neon); }
+.nav nav { display: flex; gap: clamp(12px, 3vw, 28px); }
+.nav nav a { color: var(--muted); font-weight: 500; transition: color .2s; }
+.nav nav a:hover { color: var(--neon); }
+
+/* Hero */
+.hero {
+  text-align: center;
+  padding: clamp(60px, 10vh, 120px) 20px clamp(60px, 8vh, 100px);
+  max-width: 900px; margin: 0 auto;
+}
+.logo-ring {
+  width: fit-content; margin: 0 auto 28px;
+  animation: pulse 3.5s ease-in-out infinite;
+}
+.hero-logo { display: block; height: clamp(220px, 38vw, 340px); width: auto; }
+.hero-fallback { font-size: clamp(90px, 16vw, 140px); color: var(--neon); text-shadow: 0 0 24px var(--neon); }
+@keyframes pulse {
+  0%, 100% { filter: drop-shadow(0 0 14px rgba(57,255,136,.35)); }
+  50%      { filter: drop-shadow(0 0 30px rgba(57,255,136,.7)); }
+}
+.eyebrow { font-family: "Orbitron", sans-serif; color: var(--gold); letter-spacing: 3px; text-transform: uppercase; font-size: .85rem; margin-bottom: 12px; }
+h1 { font-family: "Orbitron", sans-serif; font-weight: 800; font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.1; margin-bottom: 18px; }
+.glow { color: var(--neon); text-shadow: 0 0 18px rgba(57,255,136,.8); }
+.lead { color: var(--muted); font-size: clamp(1rem, 2vw, 1.2rem); max-width: 640px; margin: 0 auto 32px; }
+.cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+/* Buttons */
+.btn { display: inline-block; padding: 12px 22px; border-radius: 999px; font-weight: 600; transition: transform .15s, box-shadow .2s, background .2s; }
+.btn-primary { background: var(--neon); color: #03140a; box-shadow: 0 0 18px rgba(57,255,136,.5); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 28px rgba(57,255,136,.85); }
+.btn-ghost { border: 1px solid var(--neon); color: var(--neon); }
+.btn-ghost:hover { background: rgba(57,255,136,.1); }
+.btn-disabled { border: 1px dashed var(--border); color: var(--muted); cursor: not-allowed; }
+
+/* Sections */
+.section { padding: 72px clamp(16px, 5vw, 64px); max-width: 1180px; margin: 0 auto; }
+.section-title { font-family: "Orbitron", sans-serif; font-size: clamp(1.6rem, 3.5vw, 2.2rem); text-align: center; margin-bottom: 40px; }
+.section-title::after { content: ""; display: block; width: 64px; height: 3px; margin: 14px auto 0; background: var(--neon); box-shadow: 0 0 12px var(--neon); border-radius: 2px; }
+
+/* Cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+.card {
+  position: relative; display: flex; flex-direction: column; gap: 14px;
+  padding: 30px 26px; border-radius: var(--radius);
+  background: var(--card); border: 1px solid var(--border);
+  backdrop-filter: blur(6px);
+  transition: transform .2s, border-color .2s, box-shadow .2s;
+}
+.card:hover { transform: translateY(-4px); border-color: var(--neon); box-shadow: 0 0 28px rgba(57,255,136,.25); }
+.card h3 { font-family: "Orbitron", sans-serif; font-size: 1.35rem; }
+.card p { color: var(--muted); flex: 1; }
+.card .btn { align-self: flex-start; }
+.card-icon { font-size: 2rem; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: rgba(57,255,136,.1); border: 1px solid var(--border); }
+.card-soon { opacity: .9; }
+.badge { position: absolute; top: 18px; right: 18px; font-size: .75rem; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: #1a1200; background: var(--gold); padding: 4px 10px; border-radius: 999px; }
+
+/* About */
+.about-body { max-width: 760px; margin: 0 auto; padding: 32px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); }
+.about-body p { color: var(--muted); font-size: 1.05rem; }
+.about-body p + p { margin-top: 16px; }
+
+/* Footer */
+.footer { text-align: center; padding: 36px 20px; color: var(--muted); border-top: 1px solid var(--border); font-size: .9rem; }
+
+@media (max-width: 560px) {
+  .nav nav a:not(:last-child) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-ring { animation: none; }
+  html { scroll-behavior: auto; }
+}
+:root {
+  --bg: #05110a;
+  --bg-2: #0a1d12;
+  --card: rgba(12, 34, 20, 0.72);
+  --neon: #39ff88;
+  --neon-2: #00e676;
+  --gold: #e8c45a;
+  --text: #e6fff0;
+  --muted: #9fc9ae;
+  --border: rgba(57, 255, 136, 0.25);
+  --radius: 18px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: radial-gradient(ellipse at top, #0d2a18 0%, var(--bg) 60%) fixed;
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.grid-bg {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(57,255,136,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57,255,136,0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
+}
+
+a { color: var(--neon); text-decoration: none; }
+
+/* Nav */
+.nav {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px clamp(16px, 5vw, 64px);
+  background: rgba(5, 17, 10, 0.8);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-family: "Orbitron", sans-serif; font-weight: 800; color: var(--text); letter-spacing: .5px; }
 .brand-logo { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 12px var(--neon); }
 .brand-fallback { font-size: 28px; color: var(--neon); text-shadow: 0 0 10px var(--neon); }
 .nav nav { display: flex; gap: clamp(12px, 3vw, 28px); }
