@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patch Notes · Four Leaf Software &amp; Development</title>
+  <meta name="description" content="Patch notes and update history for Leafious, The Enigma Codex and Leafcast." />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .notes-wrap { max-width: 860px; margin: 0 auto; padding: 56px clamp(16px, 5vw, 32px) 80px; }
+    .notes-wrap h1 { font-size: clamp(2rem, 5vw, 3rem); text-align: center; margin-bottom: 10px; }
+    .notes-sub { text-align: center; color: var(--muted); margin-bottom: 36px; }
+    .tabs { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 32px; }
+    .tab { font: 600 1rem "Inter", sans-serif; padding: 10px 20px; border-radius: 999px; cursor: pointer;
+           background: transparent; color: var(--muted); border: 1px solid var(--border); transition: all .2s; }
+    .tab:hover { color: var(--neon); border-color: var(--neon); }
+    .tab[aria-selected="true"] { background: var(--neon); color: #03140a; border-color: var(--neon); box-shadow: 0 0 18px rgba(57,255,136,.45); }
+    .panel[hidden] { display: none; }
+    .entry { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px 28px; margin-bottom: 20px; }
+    .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .entry-head h2 { font-family: "Orbitron", sans-serif; font-size: 1.3rem; color: var(--neon); }
+    .entry-date { color: var(--gold); font-size: .9rem; letter-spacing: .5px; }
+    .entry-latest { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; background: var(--gold); color: #1a1200; padding: 3px 9px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+    .entry-body { color: var(--text); }
+    .entry-body h3, .entry-body h4 { font-family: "Orbitron", sans-serif; font-size: 1rem; margin: 18px 0 8px; color: var(--text); }
+    .entry-body h3:first-child, .entry-body h4:first-child { margin-top: 0; }
+    .entry-body p { color: var(--muted); margin: 8px 0; }
+    .entry-body ul { padding-left: 22px; margin: 8px 0; }
+    .entry-body li { color: var(--muted); margin: 6px 0; }
+    .entry-body li::marker { color: var(--neon); }
+    .entry-body strong { color: var(--text); }
+    .entry-body code { background: rgba(57,255,136,.1); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font-size: .9em; color: var(--text); }
+    .entry-body a { text-decoration: underline; text-underline-offset: 3px; }
+    .entry-links { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 20px; border: 1px dashed var(--border); border-radius: var(--radius); }
+  </style>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a href="./" class="brand">
+      <img src="assets/logo.png" alt="" class="brand-logo" />
+      <span>Four Leaf</span>
+    </a>
+    <nav>
+      <a href="./#products">Products</a>
+      <a href="patch-notes.html">Patch Notes</a>
+      <a href="./#about">About</a>
+    </nav>
+  </header>
+
+  <main class="notes-wrap">
+    <h1 class="section-title">Patch Notes</h1>
+    <p class="notes-sub">Every update, product by product.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-leafious" aria-controls="leafious" aria-selected="false">Leafious</button>
+      <button class="tab" role="tab" id="tab-codex" aria-controls="codex" aria-selected="false">The Enigma Codex</button>
+      <button class="tab" role="tab" id="tab-leafcast" aria-controls="leafcast" aria-selected="false">Leafcast</button>
+    </div>
+
+    <section class="panel" id="leafious" role="tabpanel" aria-labelledby="tab-leafious" hidden><p class="empty">Loading…</p></section>
+    <section class="panel" id="codex" role="tabpanel" aria-labelledby="tab-codex" hidden><p class="empty">Loading…</p></section>
+    <section class="panel" id="leafcast" role="tabpanel" aria-labelledby="tab-leafcast" hidden><p class="empty">Loading…</p></section>
+  </main>
+
+  <footer class="footer">
+    <p>© <span id="year"></span> Four Leaf Software &amp; Development</p>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    /*
+      Where the notes come from:
+      - Leafious: GitHub releases on Kottonmouthleaf/leafious-updates (automatic).
+      - The Enigma Codex: GitHub releases on Kottonmouthleaf/index.html (automatic).
+      - Leafcast (or extra notes for any product): patch-notes/<product>.md in this repo.
+        Add a new section at the top of the file for each update:  ## Version or title | Date
+    */
+    const PRODUCTS = {
+      leafious: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md' },
+      codex:    { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md', link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' } },
+      leafcast: { file: 'patch-notes/leafcast.md', emptyText: 'Leafcast is still in development. Patch notes will appear here when it launches.' }
+    };
+
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    function inline(s) {
+      return esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    }
+    function md(text) {
+      const out = []; let list = false;
+      const close = () => { if (list) { out.push('</ul>'); list = false; } };
+      for (const raw of (text || '').replace(/\r/g, '').split('\n')) {
+        const line = raw.trimEnd();
+        let m;
+        if (!line.trim()) { close(); continue; }
+        if ((m = line.match(/^#{1,2}\s+(.*)/))) { close(); out.push('<h3>' + inline(m[1]) + '</h3>'); continue; }
+        if ((m = line.match(/^#{3,6}\s+(.*)/))) { close(); out.push('<h4>' + inline(m[1]) + '</h4>'); continue; }
+        if ((m = line.match(/^\s*[-*+]\s+(.*)/))) { if (!list) { out.push('<ul>'); list = true; } out.push('<li>' + inline(m[1]) + '</li>'); continue; }
+        close(); out.push('<p>' + inline(line) + '</p>');
+      }
+      close(); return out.join('');
+    }
+    const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); };
+
+    // Parses a notes file: each "## Title | Date" heading starts an entry.
+    function parseFile(text) {
+      text = (text || '').replace(/<!--[\s\S]*?-->/g, '');
+      const entries = []; let cur = null;
+      for (const line of text.replace(/\r/g, '').split('\n')) {
+        const m = line.match(/^##\s+(.*)$/);
+        if (m) {
+          const [title, date] = m[1].split('|').map(s => s.trim());
+          cur = { title, date: date || '', body: '' }; entries.push(cur);
+        } else if (cur) cur.body += line + '\n';
+      }
+      return entries;
+    }
+
+    function entryHTML(e, i, extra) {
+      return '<article class="entry"><div class="entry-head"><h2>' + esc(e.title) +
+        (i === 0 ? '<span class="entry-latest">Latest</span>' : '') + '</h2>' +
+        (e.date ? '<span class="entry-date">' + esc(e.date) + '</span>' : '') + '</div>' +
+        '<div class="entry-body">' + md(e.body) + '</div>' + (extra || '') + '</article>';
+    }
+
+    async function load(key) {
+      const p = PRODUCTS[key], panel = document.getElementById(key);
+      let entries = [];
+      if (p.releasesRepo) {
+        try {
+          const r = await fetch('https://api.github.com/repos/' + p.releasesRepo + '/releases?per_page=100');
+          if (r.ok) {
+            const rels = (await r.json()).filter(x => !x.draft);
+            entries = rels.map(x => {
+              // Drop the "What's new in …" heading GitHub notes often start with; the card already shows the version.
+              const body = (x.body || '').replace(/^#{1,3}\s*What'?s new[^\n]*\n+/i, '');
+              const exe = (x.assets || []).find(a => /\.exe$/i.test(a.name));
+              const apk = (x.assets || []).find(a => /\.apk$/i.test(a.name));
+              const links = [exe && '<a class="btn btn-primary" href="' + exe.browser_download_url + '">Download for Windows</a>',
+                             apk && '<a class="btn btn-ghost" href="' + apk.browser_download_url + '">Download for Android</a>'].filter(Boolean).join('');
+              return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body, links };
+            });
+          }
+        } catch (e) {}
+      }
+      try {
+        const r = await fetch(p.file + '?v=' + Date.now());
+        if (r.ok) entries = entries.concat(parseFile(await r.text()));
+      } catch (e) {}
+
+      if (!entries.length) {
+        panel.innerHTML = '<p class="empty">' + esc(p.emptyText || 'No patch notes yet.') + '</p>';
+        return;
+      }
+      const extra = p.link ? '<div class="entry-links"><a class="btn btn-ghost" href="' + p.link.href + '" target="_blank" rel="noopener">' + esc(p.link.text) + '</a></div>' : '';
+      panel.innerHTML = entries.map((e, i) =>
+        entryHTML(e, i, e.links ? '<div class="entry-links">' + e.links + '</div>' : (i === 0 ? extra : ''))).join('');
+    }
+
+    const tabs = [...document.querySelectorAll('.tab')];
+    const loaded = {};
+    function show(key) {
+      if (!PRODUCTS[key]) key = 'leafious';
+      tabs.forEach(t => {
+        const on = t.getAttribute('aria-controls') === key;
+        t.setAttribute('aria-selected', on);
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (!loaded[key]) { loaded[key] = true; load(key); }
+    }
+    tabs.forEach(t => t.addEventListener('click', () => {
+      const key = t.getAttribute('aria-controls');
+      history.replaceState(null, '', '#' + key); show(key);
+    }));
+    window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+    show(location.hash.slice(1));
+  </script>
+</body>
+</html>
