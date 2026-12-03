@@ -50,7 +50,8 @@
           <div class="card-icon">⚡</div>
           <h3>Leafious</h3>
           <p>An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more — on Windows, Android and iOS.</p>
-          <a class="btn btn-primary" href="https://github.com/Kottonmouthleaf/leafious-updates" target="_blank" rel="noopener">Get Leafious →</a>
+          <a class="btn btn-primary" id="leafious-download" href="https://github.com/Kottonmouthleaf/leafious-updates/releases/download/v0.9.1/Leafious_0_9_1_x64-setup.exe">Download for Windows →</a>
+          <a class="small-link" href="https://github.com/Kottonmouthleaf/leafious-updates/releases/latest" target="_blank" rel="noopener">All versions &amp; release notes</a>
         </article>
 
         <article class="card">
@@ -84,5 +85,15 @@
   </footer>
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script>
+    // Always point the Leafious button at the newest Windows installer.
+    fetch('https://api.github.com/repos/Kottonmouthleaf/leafious-updates/releases/latest')
+      .then(r => r.ok ? r.json() : null)
+      .then(rel => {
+        const exe = rel && rel.assets && rel.assets.find(a => /\.exe$/i.test(a.name));
+        if (exe) document.getElementById('leafious-download').href = exe.browser_download_url;
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
