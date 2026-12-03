@@ -110,10 +110,6 @@ h1 { font-family: "Orbitron", sans-serif; font-weight: 800; font-size: clamp(2.2
 /* Footer */
 .footer { text-align: center; padding: 36px 20px; color: var(--muted); border-top: 1px solid var(--border); font-size: .9rem; }
 
-@media (max-width: 560px) {
-  .nav nav a:not(:last-child) { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .logo-ring { animation: none; }
   html { scroll-behavior: auto; }
