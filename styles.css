@@ -98,6 +98,8 @@ h1 { font-family: "Orbitron", sans-serif; font-weight: 800; font-size: clamp(2.2
 .card h3 { font-family: "Orbitron", sans-serif; font-size: 1.35rem; }
 .card p { color: var(--muted); flex: 1; }
 .card .btn { align-self: flex-start; }
+.small-link { font-size: .85rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.small-link:hover { color: var(--neon); }
 .card-icon { font-size: 2rem; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: rgba(57,255,136,.1); border: 1px solid var(--border); }
 .card-soon { opacity: .9; }
 .badge { position: absolute; top: 18px; right: 18px; font-size: .75rem; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: #1a1200; background: var(--gold); padding: 4px 10px; border-radius: 999px; }
