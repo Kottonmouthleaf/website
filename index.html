@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Four Leaf Software &amp; Development</title>
+  <meta name="description" content="Four Leaf Software & Development — creator tools built by a streamer, for streamers. Home of Leafious, The Enigma Codex and Leafcast." />
+  <meta property="og:title" content="Four Leaf Software & Development" />
+  <meta property="og:description" content="Creator tools built by a streamer, for streamers." />
+  <meta property="og:image" content="https://4leafsoftware.com/assets/logo.png" />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a href="#top" class="brand">
+      <img src="assets/logo.png" alt="" class="brand-logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'brand-fallback',textContent:'☘'}))" />
+      <span>Four Leaf</span>
+    </a>
+    <nav>
+      <a href="#products">Products</a>
+      <a href="#about">About</a>
+      <a href="https://github.com/Kottonmouthleaf" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="logo-ring">
+        <img src="assets/logo.png" alt="Four Leaf Software & Development clover mascot logo" class="hero-logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'hero-fallback',textContent:'☘'}))" />
+      </div>
+      <p class="eyebrow">Four Leaf Software &amp; Development</p>
+      <h1>Level up your <span class="glow">stream</span>.</h1>
+      <p class="lead">Creator tools built by a streamer, for streamers — stream automation, avatar tracking and the strategy to grow on TikTok LIVE.</p>
+      <div class="cta-row">
+        <a href="#products" class="btn btn-primary">Explore products</a>
+        <a href="#about" class="btn btn-ghost">About us</a>
+      </div>
+    </section>
+
+    <section id="products" class="section">
+      <h2 class="section-title">Products</h2>
+      <div class="cards">
+        <article class="card">
+          <div class="card-icon">⚡</div>
+          <h3>Leafious</h3>
+          <p>An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more — on Windows, Android and iOS.</p>
+          <a class="btn btn-primary" href="https://github.com/Kottonmouthleaf/leafious-updates" target="_blank" rel="noopener">Get Leafious →</a>
+        </article>
+
+        <article class="card">
+          <div class="card-icon">📖</div>
+          <h3>The Enigma Codex</h3>
+          <p>The TikTok &amp; TikTok LIVE strategy book. Practical, tested playbooks for growing your audience, running better LIVEs and turning viewers into a community.</p>
+          <a class="btn btn-primary" href="https://github.com/Kottonmouthleaf/index.html" target="_blank" rel="noopener">Open the Codex →</a>
+        </article>
+
+        <article class="card card-soon">
+          <span class="badge">Coming soon</span>
+          <div class="card-icon">🎭</div>
+          <h3>Leafcast</h3>
+          <p>Real-time avatar face tracking for streamers. Bring your own character to life on camera with expression and head tracking.</p>
+          <span class="btn btn-disabled" aria-disabled="true">In development</span>
+        </article>
+      </div>
+    </section>
+
+    <section id="about" class="section about">
+      <h2 class="section-title">About</h2>
+      <div class="about-body">
+        <p>Four Leaf Software &amp; Development is an independent studio making tools for live creators. It grew out of years of hands-on work with TikTok LIVE creators — running training sessions, troubleshooting streams and seeing firsthand what tools were missing.</p>
+        <p>Everything we build starts from a real creator problem: keeping chat under control, making streams more interactive, showing up on camera your way, and knowing what actually works to grow. We build it, we use it live, and we keep improving it with the community.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>© <span id="year"></span> Four Leaf Software &amp; Development · <a href="https://github.com/Kottonmouthleaf" target="_blank" rel="noopener">GitHub</a></p>
+  </footer>
+
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>
