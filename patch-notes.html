@@ -74,6 +74,7 @@
     <p>© <span id="year"></span> 4Leaf Software &amp; Development</p>
   </footer>
 
+  <script src="config.js"></script>
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -138,6 +139,9 @@
     async function load(key) {
       const p = PRODUCTS[key], panel = document.getElementById(key);
       let entries = [];
+      // Leafious is invite-only while leafiousPublic is false in config.js: hide download buttons.
+      const SITE = window.SITE || {};
+      const hideDl = key === 'leafious' && !SITE.leafiousPublic;
       if (p.releasesRepo) {
         try {
           const r = await fetch('https://api.github.com/repos/' + p.releasesRepo + '/releases?per_page=100');
@@ -150,6 +154,7 @@
               const apk = (x.assets || []).find(a => /\.apk$/i.test(a.name));
               const links = [exe && '<a class="btn btn-primary" href="' + exe.browser_download_url + '">Download for Windows</a>',
                              apk && '<a class="btn btn-ghost" href="' + apk.browser_download_url + '">Download for Android</a>'].filter(Boolean).join('');
+              if (hideDl) return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body: body.replace(/^\*\*Install:\*\*.*$/gim, ''), links: '' };
               return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body, links };
             });
           }
@@ -165,7 +170,8 @@
         return;
       }
       const extra = p.link ? '<div class="entry-links"><a class="btn btn-ghost" href="' + p.link.href + '" target="_blank" rel="noopener">' + esc(p.link.text) + '</a></div>' : '';
-      panel.innerHTML = entries.map((e, i) =>
+      const betaNote = hideDl ? '<p class="empty" style="margin-bottom:20px">Leafious is in an invite-only beta right now.' + (SITE.betaEmail ? ' <a href="mailto:' + SITE.betaEmail + '?subject=' + encodeURIComponent('Leafious beta request') + '">Apply for the beta</a>.' : '') + '</p>' : '';
+      panel.innerHTML = betaNote + entries.map((e, i) =>
         entryHTML(e, i, e.links ? '<div class="entry-links">' + e.links + '</div>' : (i === 0 ? extra : ''))).join('');
     }
 
