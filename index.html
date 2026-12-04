@@ -48,10 +48,11 @@
       <h2 class="section-title">Products</h2>
       <div class="cards">
         <article class="card">
+          <span class="badge" id="leafious-badge">Private beta</span>
           <div class="card-icon">⚡</div>
           <h3>Leafious</h3>
           <p>An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more — on Windows, Android and iOS.</p>
-          <a class="btn btn-primary" id="leafious-download" href="https://github.com/Kottonmouthleaf/leafious-updates/releases/download/v0.9.1/Leafious_0_9_1_x64-setup.exe">Download for Windows →</a>
+          <a class="btn btn-disabled" id="leafious-download">Invite-only beta</a>
           <a class="small-link" href="patch-notes.html#leafious">Patch notes</a>
         </article>
 
@@ -87,15 +88,35 @@
   </footer>
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script src="config.js"></script>
   <script>
-    // Always point the Leafious button at the newest Windows installer.
-    fetch('https://api.github.com/repos/Kottonmouthleaf/leafious-updates/releases/latest')
-      .then(r => r.ok ? r.json() : null)
-      .then(rel => {
-        const exe = rel && rel.assets && rel.assets.find(a => /\.exe$/i.test(a.name));
-        if (exe) document.getElementById('leafious-download').href = exe.browser_download_url;
-      })
-      .catch(() => {});
+    // Leafious button. Controlled by leafiousPublic / betaEmail in config.js.
+    (function () {
+      const S = window.SITE || {};
+      const btn = document.getElementById('leafious-download');
+      const badge = document.getElementById('leafious-badge');
+      if (!btn) return;
+      if (S.leafiousPublic) {
+        if (badge) badge.remove();
+        btn.className = 'btn btn-primary';
+        btn.textContent = 'Download for Windows →';
+        btn.href = 'https://github.com/Kottonmouthleaf/leafious-updates/releases/latest';
+        // Always point at the newest Windows installer.
+        fetch('https://api.github.com/repos/Kottonmouthleaf/leafious-updates/releases/latest')
+          .then(r => r.ok ? r.json() : null)
+          .then(rel => {
+            const exe = rel && rel.assets && rel.assets.find(a => /\.exe$/i.test(a.name));
+            if (exe) btn.href = exe.browser_download_url;
+          })
+          .catch(() => {});
+      } else if (S.betaEmail) {
+        btn.className = 'btn btn-primary';
+        btn.textContent = 'Apply for the Beta →';
+        btn.href = 'mailto:' + S.betaEmail +
+          '?subject=' + encodeURIComponent('Leafious beta request') +
+          '&body=' + encodeURIComponent("Hi! I'd like to join the Leafious beta.\n\nName:\nTikTok / streaming username:\nPlatforms I stream on:\nWindows or Android:\nWhy I'd like to test Leafious:\n");
+      }
+    })();
   </script>
 </body>
 </html>
