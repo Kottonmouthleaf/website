@@ -121,23 +121,50 @@
     }
     const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); };
 
-    // Which platform(s) a release is for. Windows, Android and iOS share the same updates,
-    // so every release shows on all three tabs unless it says otherwise:
-    // 1. A hidden line in the notes:  <!-- platforms: android -->  (any mix; visitors never see it)
-    // 2. "Windows", "Android" or "iOS" in the release title or tag
+    // Which platform(s) a release is for. Android and iOS ("Mobile") always share the same notes.
+    // 1. Sections in the notes: headings "## Windows" and "## Mobile" (or "## Android" / "## iOS").
+    //    Text under a heading only shows on that platform's tab; text above them shows on every tab.
+    // 2. A hidden line:  <!-- platforms: mobile -->  or  <!-- platforms: windows, mobile -->
+    // 3. "Windows", "Mobile", "Android" or "iOS" in the release title or tag
+    // 4. The attached files (.exe = Windows, .apk/.ipa = Mobile). Anything else = Windows.
     const PLATFORM_NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
+    const MOBILE = ['android', 'ios'];
+    function platformWords(s) {
+      const out = [];
+      s = (s || '').toLowerCase();
+      if (/\bwindows\b|\bwin\b|\bpc\b/.test(s)) out.push('windows');
+      if (/\bmobile\b|android|\bios\b|iphone|ipad/.test(s)) out.push.apply(out, MOBILE);
+      return out;
+    }
     function platformsOf(rel) {
       const tagged = (rel.body || '').match(/<!--\s*platforms?\s*:\s*([^>]*?)\s*-->/i);
-      if (tagged) {
-        const list = tagged[1].toLowerCase().split(/[\s,]+/).map(s => s === 'win' || s === 'pc' ? 'windows' : s).filter(s => PLATFORM_NAMES[s]);
-        if (list.length) return [...new Set(list)];
-      }
-      const txt = ((rel.name || '') + ' ' + (rel.tag_name || '')).toLowerCase();
+      if (tagged) { const t = platformWords(tagged[1]); if (t.length) return t; }
+      const named = platformWords((rel.name || '') + ' ' + (rel.tag_name || ''));
+      if (named.length) return named;
+      const files = (rel.assets || []).map(a => a.name.toLowerCase());
       const out = [];
-      if (/\bwindows\b|\bwin\b|\bpc\b/.test(txt)) out.push('windows');
-      if (/android/.test(txt)) out.push('android');
-      if (/\bios\b|iphone|ipad/.test(txt)) out.push('ios');
-      return out.length ? out : Object.keys(PLATFORM_NAMES);
+      if (files.some(f => /\.(exe|msi)$/.test(f))) out.push('windows');
+      if (files.some(f => /\.(apk|aab|ipa)$/.test(f))) out.push.apply(out, MOBILE);
+      return out.length ? out : ['windows'];
+    }
+    // Splits notes that use "## Windows" / "## Mobile" sections into one text per platform.
+    // Returns null when the notes have no platform sections.
+    function splitByPlatform(text) {
+      const common = [], parts = { windows: [], android: [], ios: [] };
+      let target = null, found = false;
+      for (const line of (text || '').replace(/\r/g, '').split('\n')) {
+        const m = line.match(/^#{2,3}\s*(.+?)\s*:?\s*$/);
+        if (m && /^(windows|pc|mobile|android|ios|android\s*(&|and|\/)\s*ios|ios\s*(&|and|\/)\s*android|all platforms|everyone)$/i.test(m[1])) {
+          found = true;
+          target = /all platforms|everyone/i.test(m[1]) ? null : platformWords(m[1]);
+          continue;
+        }
+        (target ? target.map(k => parts[k]) : [common]).forEach(arr => arr.push(line));
+      }
+      if (!found) return null;
+      const out = {};
+      for (const k in parts) if (parts[k].join('').trim()) out[k] = common.concat(parts[k]).join('\n');
+      return out;
     }
 
     // Cleans release notes before showing them to visitors:
@@ -205,8 +232,10 @@
               const apk = (x.assets || []).find(a => /\.apk$/i.test(a.name));
               const links = [allowExe && exe && '<a class="btn btn-primary" href="' + exe.browser_download_url + '">Download for Windows</a>',
                              allowApk && apk && '<a class="btn btn-ghost" href="' + apk.browser_download_url + '">Download for Android</a>'].filter(Boolean).join('');
-              const platforms = platformsOf(x);
-              return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body, links, platforms };
+              const split = splitByPlatform(x.body);
+              const platforms = split ? Object.keys(split) : platformsOf(x);
+              const bodies = split ? Object.fromEntries(Object.keys(split).map(k => [k, cleanNotes(split[k], x.name || x.tag_name)])) : null;
+              return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body, bodies, links, platforms };
             });
           }
         } catch (e) {}
@@ -229,9 +258,9 @@
         panel.innerHTML = betaNote +
           '<div class="subtabs" role="tablist">' + keys.map(k => '<button class="subtab" role="tab" data-plat="' + k + '">' + PLATFORM_NAMES[k] + '</button>').join('') + '</div>' +
           keys.map(k => {
-            const list = entries.filter(e => (e.platforms || keys).includes(k));
+            const list = entries.filter(e => (e.platforms || ['windows']).includes(k)).map(e => e.bodies ? Object.assign({}, e, { body: e.bodies[k] }) : e);
             return '<div class="plat" data-plat="' + k + '" hidden>' +
-              (list.length ? render(list) : '<p class="empty">No ' + PLATFORM_NAMES[k] + ' patch notes yet.</p>') + '</div>';
+              (list.length ? render(list) : '<p class="empty">No ' + (MOBILE.includes(k) ? 'mobile (Android & iOS)' : PLATFORM_NAMES[k]) + ' patch notes yet.</p>') + '</div>';
           }).join('');
         const pick = k => {
           panel.querySelectorAll('.subtab').forEach(b => b.setAttribute('aria-selected', b.dataset.plat === k));
