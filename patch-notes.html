@@ -163,9 +163,11 @@
     async function load(key) {
       const p = PRODUCTS[key], panel = document.getElementById(key);
       let entries = [];
-      // Leafious is invite-only while leafiousPublic is false in config.js: hide download buttons.
+      // Leafious download buttons only show for platforms switched to true in config.js.
       const SITE = window.SITE || {};
-      const hideDl = key === 'leafious' && !SITE.leafiousPublic;
+      const L = key === 'leafious' ? (SITE.leafious || {}) : null;
+      const hideDl = !!L && !(L.windows && L.android && L.ios);
+      const allowExe = !L || !!L.windows, allowApk = !L || !!L.android;
       if (p.releasesRepo) {
         try {
           const r = await fetch('https://api.github.com/repos/' + p.releasesRepo + '/releases?per_page=100');
@@ -176,11 +178,10 @@
               const body = (x.body || '').replace(/^#{1,3}\s*What'?s new[^\n]*\n+/i, '');
               const exe = (x.assets || []).find(a => /\.exe$/i.test(a.name));
               const apk = (x.assets || []).find(a => /\.apk$/i.test(a.name));
-              const links = [exe && '<a class="btn btn-primary" href="' + exe.browser_download_url + '">Download for Windows</a>',
-                             apk && '<a class="btn btn-ghost" href="' + apk.browser_download_url + '">Download for Android</a>'].filter(Boolean).join('');
+              const links = [allowExe && exe && '<a class="btn btn-primary" href="' + exe.browser_download_url + '">Download for Windows</a>',
+                             allowApk && apk && '<a class="btn btn-ghost" href="' + apk.browser_download_url + '">Download for Android</a>'].filter(Boolean).join('');
               const platforms = platformsOf(x);
-              if (hideDl) return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body: body.replace(/^\*\*Install:\*\*.*$/gim, ''), links: '', platforms };
-              return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body, links, platforms };
+              return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body: links ? body : body.replace(/^\*\*Install:\*\*.*$/gim, ''), links, platforms };
             });
           }
         } catch (e) {}
