@@ -52,6 +52,7 @@
           <div class="card-icon">⚡</div>
           <h3>Leafious</h3>
           <p>An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more — on Windows, Android and iOS.</p>
+          <p class="beta-caption" id="leafious-caption">Invite-only beta — apply for your platform:</p>
           <div class="platform-btns" id="leafious-buttons">
             <a class="btn btn-disabled" data-plat="windows">Windows</a>
             <a class="btn btn-disabled" data-plat="android">Android</a>
@@ -101,7 +102,10 @@
       const NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
       const FILES = { windows: /\.(exe|msi)$/i, android: /\.apk$/i };
       const badge = document.getElementById('leafious-badge');
-      if (badge && Object.keys(NAMES).every(k => L[k])) badge.remove();
+      const allLive = Object.keys(NAMES).every(k => L[k]);
+      if (badge && allLive) badge.remove();
+      const cap = document.getElementById('leafious-caption');
+      if (cap && allLive) cap.remove();
 
       let releases = null;
       const getReleases = () => releases || (releases =
@@ -129,7 +133,7 @@
           });
         } else if (S.betaEmail) {
           // Invite-only: send a beta application for this platform.
-          btn.textContent = name + ' — Apply for Beta →';
+          btn.textContent = name + ' beta →';
           btn.href = 'mailto:' + S.betaEmail +
             '?subject=' + encodeURIComponent('Leafious beta request (' + name + ')') +
             '&body=' + encodeURIComponent("Hi! I'd like to join the Leafious " + name + " beta.\n\nName:\nTikTok / streaming username:\nPlatforms I stream on:\nDevice (" + name + "):\nWhy I'd like to test Leafious:\n");
