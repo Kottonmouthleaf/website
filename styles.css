@@ -99,7 +99,8 @@ h1 { font-family: "Orbitron", sans-serif; font-weight: 800; font-size: clamp(2.2
 .card p { color: var(--muted); flex: 1; }
 .card .btn { align-self: flex-start; }
 .platform-btns { display: flex; flex-direction: column; gap: 10px; align-self: stretch; }
-.platform-btns .btn { text-align: center; padding: 11px 18px; font-size: .95rem; }
+.platform-btns .btn { align-self: stretch; text-align: center; padding: 11px 18px; font-size: .95rem; }
+.card .beta-caption { flex: 0 0 auto; color: var(--gold); font-size: .85rem; font-weight: 600; margin-bottom: -4px; }
 .small-link { font-size: .85rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .small-link:hover { color: var(--neon); }
 .card-icon { font-size: 2rem; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: rgba(57,255,136,.1); border: 1px solid var(--border); }
