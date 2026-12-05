@@ -37,6 +37,12 @@
     .entry-body code { background: rgba(57,255,136,.1); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; font-size: .9em; color: var(--text); }
     .entry-body a { text-decoration: underline; text-underline-offset: 3px; }
     .entry-links { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .subtabs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: -12px 0 24px; }
+    .subtab { font: 600 .9rem "Inter", sans-serif; padding: 7px 16px; border-radius: 999px; cursor: pointer;
+              background: transparent; color: var(--muted); border: 1px dashed var(--border); transition: all .2s; }
+    .subtab:hover { color: var(--neon); border-color: var(--neon); }
+    .subtab[aria-selected="true"] { color: var(--neon); border: 1px solid var(--neon); background: rgba(57,255,136,.08); }
+    .plat[hidden] { display: none; }
     .empty { text-align: center; color: var(--muted); padding: 40px 20px; border: 1px dashed var(--border); border-radius: var(--radius); }
   </style>
 </head>
@@ -86,7 +92,7 @@
         Add a new section at the top of the file for each update:  ## Version or title | Date
     */
     const PRODUCTS = {
-      leafious: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md' },
+      leafious: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md', platforms: true },
       codex:    { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md', link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' } },
       leafcast: { file: 'patch-notes/leafcast.md', emptyText: 'Leafcast is still in development. Patch notes will appear here when it launches.' }
     };
@@ -114,6 +120,24 @@
       close(); return out.join('');
     }
     const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); };
+
+    // Which platform(s) a release is for. Put "Windows", "Android" or "iOS" in the release title or tag,
+    // or attach the installer (.exe = Windows, .apk/.aab = Android, .ipa = iOS). No match = Windows.
+    const PLATFORM_NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
+    function platformsOf(rel) {
+      const txt = ((rel.name || '') + ' ' + (rel.tag_name || '')).toLowerCase();
+      const files = (rel.assets || []).map(a => a.name.toLowerCase());
+      const out = [];
+      if (/\bwindows\b|\bwin\b|\bpc\b/.test(txt)) out.push('windows');
+      if (/android/.test(txt)) out.push('android');
+      if (/\bios\b|iphone|ipad/.test(txt)) out.push('ios');
+      if (!out.length) {
+        if (files.some(f => f.endsWith('.exe') || f.endsWith('.msi'))) out.push('windows');
+        if (files.some(f => f.endsWith('.apk') || f.endsWith('.aab'))) out.push('android');
+        if (files.some(f => f.endsWith('.ipa'))) out.push('ios');
+      }
+      return out.length ? out : ['windows'];
+    }
 
     // Parses a notes file: each "## Title | Date" heading starts an entry.
     function parseFile(text) {
@@ -154,8 +178,9 @@
               const apk = (x.assets || []).find(a => /\.apk$/i.test(a.name));
               const links = [exe && '<a class="btn btn-primary" href="' + exe.browser_download_url + '">Download for Windows</a>',
                              apk && '<a class="btn btn-ghost" href="' + apk.browser_download_url + '">Download for Android</a>'].filter(Boolean).join('');
-              if (hideDl) return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body: body.replace(/^\*\*Install:\*\*.*$/gim, ''), links: '' };
-              return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body, links };
+              const platforms = platformsOf(x);
+              if (hideDl) return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body: body.replace(/^\*\*Install:\*\*.*$/gim, ''), links: '', platforms };
+              return { title: x.name || x.tag_name, date: fmtDate(x.published_at), body, links, platforms };
             });
           }
         } catch (e) {}
@@ -171,13 +196,35 @@
       }
       const extra = p.link ? '<div class="entry-links"><a class="btn btn-ghost" href="' + p.link.href + '" target="_blank" rel="noopener">' + esc(p.link.text) + '</a></div>' : '';
       const betaNote = hideDl ? '<p class="empty" style="margin-bottom:20px">Leafious is in an invite-only beta right now.' + (SITE.betaEmail ? ' <a href="mailto:' + SITE.betaEmail + '?subject=' + encodeURIComponent('Leafious beta request') + '">Apply for the beta</a>.' : '') + '</p>' : '';
-      panel.innerHTML = betaNote + entries.map((e, i) =>
+      const render = list => list.map((e, i) =>
         entryHTML(e, i, e.links ? '<div class="entry-links">' + e.links + '</div>' : (i === 0 ? extra : ''))).join('');
+      if (p.platforms) {
+        const keys = Object.keys(PLATFORM_NAMES);
+        panel.innerHTML = betaNote +
+          '<div class="subtabs" role="tablist">' + keys.map(k => '<button class="subtab" role="tab" data-plat="' + k + '">' + PLATFORM_NAMES[k] + '</button>').join('') + '</div>' +
+          keys.map(k => {
+            const list = entries.filter(e => (e.platforms || ['windows']).includes(k));
+            return '<div class="plat" data-plat="' + k + '" hidden>' +
+              (list.length ? render(list) : '<p class="empty">No ' + PLATFORM_NAMES[k] + ' patch notes yet.</p>') + '</div>';
+          }).join('');
+        const pick = k => {
+          panel.querySelectorAll('.subtab').forEach(b => b.setAttribute('aria-selected', b.dataset.plat === k));
+          panel.querySelectorAll('.plat').forEach(d => d.hidden = d.dataset.plat !== k);
+        };
+        panel.querySelectorAll('.subtab').forEach(b => b.addEventListener('click', () => {
+          pick(b.dataset.plat); history.replaceState(null, '', '#' + key + '-' + b.dataset.plat);
+        }));
+        const want = location.hash.slice(1).split('-')[1];
+        pick(keys.includes(want) ? want : 'windows');
+        return;
+      }
+      panel.innerHTML = betaNote + render(entries);
     }
 
     const tabs = [...document.querySelectorAll('.tab')];
     const loaded = {};
     function show(key) {
+      key = (key || '').split('-')[0];
       if (!PRODUCTS[key]) key = 'leafious';
       tabs.forEach(t => {
         const on = t.getAttribute('aria-controls') === key;
