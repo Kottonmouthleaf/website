@@ -121,12 +121,20 @@
     }
     const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); };
 
-    // Which platform(s) a release is for. Put "Windows", "Android" or "iOS" in the release title or tag,
-    // or attach the installer (.exe = Windows, .apk/.aab = Android, .ipa = iOS). No match = Windows.
+    // Which platform(s) a release is for, checked in this order:
+    // 1. A hidden line in the notes:  <!-- platforms: windows, android, ios -->  (any mix; visitors never see it)
+    // 2. "Windows", "Android" or "iOS" in the release title or tag
+    // 3. The attached installer (.exe = Windows, .apk/.aab = Android, .ipa = iOS)
+    // No match = Windows.
     const PLATFORM_NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
     function platformsOf(rel) {
       const txt = ((rel.name || '') + ' ' + (rel.tag_name || '')).toLowerCase();
       const files = (rel.assets || []).map(a => a.name.toLowerCase());
+      const tagged = (rel.body || '').match(/<!--\s*platforms?\s*:\s*([^>]*?)\s*-->/i);
+      if (tagged) {
+        const list = tagged[1].toLowerCase().split(/[\s,]+/).map(s => s === 'win' || s === 'pc' ? 'windows' : s).filter(s => PLATFORM_NAMES[s]);
+        if (list.length) return [...new Set(list)];
+      }
       const out = [];
       if (/\bwindows\b|\bwin\b|\bpc\b/.test(txt)) out.push('windows');
       if (/android/.test(txt)) out.push('android');
