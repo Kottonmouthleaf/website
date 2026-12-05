@@ -121,30 +121,23 @@
     }
     const fmtDate = d => { const t = new Date(d); return isNaN(t) ? d : t.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); };
 
-    // Which platform(s) a release is for, checked in this order:
-    // 1. A hidden line in the notes:  <!-- platforms: windows, android, ios -->  (any mix; visitors never see it)
+    // Which platform(s) a release is for. Windows, Android and iOS share the same updates,
+    // so every release shows on all three tabs unless it says otherwise:
+    // 1. A hidden line in the notes:  <!-- platforms: android -->  (any mix; visitors never see it)
     // 2. "Windows", "Android" or "iOS" in the release title or tag
-    // 3. The attached installer (.exe = Windows, .apk/.aab = Android, .ipa = iOS)
-    // No match = Windows.
     const PLATFORM_NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
     function platformsOf(rel) {
-      const txt = ((rel.name || '') + ' ' + (rel.tag_name || '')).toLowerCase();
-      const files = (rel.assets || []).map(a => a.name.toLowerCase());
       const tagged = (rel.body || '').match(/<!--\s*platforms?\s*:\s*([^>]*?)\s*-->/i);
       if (tagged) {
         const list = tagged[1].toLowerCase().split(/[\s,]+/).map(s => s === 'win' || s === 'pc' ? 'windows' : s).filter(s => PLATFORM_NAMES[s]);
         if (list.length) return [...new Set(list)];
       }
+      const txt = ((rel.name || '') + ' ' + (rel.tag_name || '')).toLowerCase();
       const out = [];
       if (/\bwindows\b|\bwin\b|\bpc\b/.test(txt)) out.push('windows');
       if (/android/.test(txt)) out.push('android');
       if (/\bios\b|iphone|ipad/.test(txt)) out.push('ios');
-      if (!out.length) {
-        if (files.some(f => f.endsWith('.exe') || f.endsWith('.msi'))) out.push('windows');
-        if (files.some(f => f.endsWith('.apk') || f.endsWith('.aab'))) out.push('android');
-        if (files.some(f => f.endsWith('.ipa'))) out.push('ios');
-      }
-      return out.length ? out : ['windows'];
+      return out.length ? out : Object.keys(PLATFORM_NAMES);
     }
 
     // Cleans release notes before showing them to visitors:
@@ -236,7 +229,7 @@
         panel.innerHTML = betaNote +
           '<div class="subtabs" role="tablist">' + keys.map(k => '<button class="subtab" role="tab" data-plat="' + k + '">' + PLATFORM_NAMES[k] + '</button>').join('') + '</div>' +
           keys.map(k => {
-            const list = entries.filter(e => (e.platforms || ['windows']).includes(k));
+            const list = entries.filter(e => (e.platforms || keys).includes(k));
             return '<div class="plat" data-plat="' + k + '" hidden>' +
               (list.length ? render(list) : '<p class="empty">No ' + PLATFORM_NAMES[k] + ' patch notes yet.</p>') + '</div>';
           }).join('');
