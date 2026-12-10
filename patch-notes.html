@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Patch Notes · 4Leaf Software &amp; Development</title>
-  <meta name="description" content="Patch notes and update history for Leafious, The Enigma Codex and Leafcast." />
+  <meta name="description" content="Patch notes and update history for Leafious, The Enigma Codex, Leafcast and Chip." />
   <meta name="theme-color" content="#05110a" />
   <link rel="icon" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -69,11 +69,13 @@
       <button class="tab" role="tab" id="tab-leafious" aria-controls="leafious" aria-selected="false">Leafious</button>
       <button class="tab" role="tab" id="tab-codex" aria-controls="codex" aria-selected="false">The Enigma Codex</button>
       <button class="tab" role="tab" id="tab-leafcast" aria-controls="leafcast" aria-selected="false">Leafcast</button>
+      <button class="tab" role="tab" id="tab-chip" aria-controls="chip" aria-selected="false">Chip</button>
     </div>
 
     <section class="panel" id="leafious" role="tabpanel" aria-labelledby="tab-leafious" hidden><p class="empty">Loading…</p></section>
     <section class="panel" id="codex" role="tabpanel" aria-labelledby="tab-codex" hidden><p class="empty">Loading…</p></section>
     <section class="panel" id="leafcast" role="tabpanel" aria-labelledby="tab-leafcast" hidden><p class="empty">Loading…</p></section>
+    <section class="panel" id="chip" role="tabpanel" aria-labelledby="tab-chip" hidden><p class="empty">Loading…</p></section>
   </main>
 
   <footer class="footer">
@@ -88,13 +90,15 @@
       Where the notes come from:
       - Leafious: GitHub releases on Kottonmouthleaf/leafious-updates (automatic).
       - The Enigma Codex: GitHub releases on Kottonmouthleaf/index.html (automatic).
+      - Chip: GitHub releases on Kottonmouthleaf/chip-updates (automatic). Download buttons never show.
       - Leafcast (or extra notes for any product): patch-notes/<product>.md in this repo.
         Add a new section at the top of the file for each update:  ## Version or title | Date
     */
     const PRODUCTS = {
       leafious: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md', platforms: true },
       codex:    { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md', link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' } },
-      leafcast: { file: 'patch-notes/leafcast.md', emptyText: 'Leafcast is still in development. Patch notes will appear here when it launches.' }
+      leafcast: { file: 'patch-notes/leafcast.md', emptyText: 'Leafcast is still in development. Patch notes will appear here when it launches.' },
+      chip:     { releasesRepo: 'Kottonmouthleaf/chip-updates', file: 'patch-notes/chip.md', noDownloads: true, emptyText: 'Chip is still in development. Patch notes will appear here when it launches.' }
     };
 
     const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -221,7 +225,7 @@
       const SITE = window.SITE || {};
       const L = key === 'leafious' ? (SITE.leafious || {}) : null;
       const hideDl = !!L && !(L.windows && L.android && L.ios);
-      const allowExe = !L || !!L.windows, allowApk = !L || !!L.android;
+      const allowExe = !p.noDownloads && (!L || !!L.windows), allowApk = !p.noDownloads && (!L || !!L.android);
       if (p.releasesRepo) {
         try {
           const r = await fetch('https://api.github.com/repos/' + p.releasesRepo + '/releases?per_page=100');
