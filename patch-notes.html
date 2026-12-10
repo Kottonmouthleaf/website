@@ -171,9 +171,10 @@
     // - removes anything inside <!-- --> (use this for private notes; GitHub hides it too)
     // - removes the "What's new in ..." heading (the card already shows the version)
     // - removes sections copied from other versions (each version has its own card)
-    // - removes "Install:" lines (the site has its own download buttons)
+    // - removes "Install…" lines and any line naming an installer file (.exe, .msi, .apk, .aab, .ipa);
+    //   the site has its own download buttons, and downloads stay hidden during the beta
     function cleanNotes(text, title) {
-      let t = (text || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '');
+      let t = (text || '').replace(/﻿/g, '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '');
       t = t.replace(/^#{1,3}\s*What'?s new[^\n]*\n+/i, '');
       const ver = ((title || '').match(/\d+\.\d+(?:\.\d+)?/) || [])[0];
       if (ver) {
@@ -187,7 +188,8 @@
           return !skip;
         }).join('\n');
       }
-      t = t.replace(/^\s*\*\*Install:?\*\*.*$/gim, '').replace(/^\s*Install:.*$/gim, '');
+      t = t.replace(/^\s*(?:\*\*)?Install\b[^\n]*$/gim, '')
+           .replace(/^[^\n]*\.(?:exe|msi|apk|aab|ipa)\b[^\n]*$/gim, '');
       return t.replace(/\n{3,}/g, '\n\n').trim();
     }
 
