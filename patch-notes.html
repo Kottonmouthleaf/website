@@ -224,7 +224,7 @@
       // Leafious download buttons only show for platforms switched to true in config.js.
       const SITE = window.SITE || {};
       const L = key === 'leafious' ? (SITE.leafious || {}) : null;
-      const hideDl = !!L && !(L.windows && L.android && L.ios);
+      const hideDl = !!L && !(L.windows || L.android || L.ios);
       const allowExe = !p.noDownloads && (!L || !!L.windows), allowApk = !p.noDownloads && (!L || !!L.android);
       if (p.releasesRepo) {
         try {

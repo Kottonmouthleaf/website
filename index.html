@@ -108,17 +108,14 @@
       const S = window.SITE || {};
       const L = S.leafious || {};
       const NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
-      const FILES = { windows: /\.(exe|msi)$/i, android: /\.apk$/i };
       const badge = document.getElementById('leafious-badge');
       const allLive = Object.keys(NAMES).every(k => L[k]);
+      const anyLive = Object.keys(NAMES).some(k => L[k]);
       if (badge && allLive) badge.remove();
+      else if (badge && anyLive) badge.textContent = 'Free beta';
       const cap = document.getElementById('leafious-caption');
       if (cap && allLive) cap.remove();
-
-      let releases = null;
-      const getReleases = () => releases || (releases =
-        fetch('https://api.github.com/repos/Kottonmouthleaf/leafious-updates/releases?per_page=30')
-          .then(r => r.ok ? r.json() : []).catch(() => []));
+      else if (cap && anyLive) cap.textContent = 'Free beta — download for your platform:';
 
       document.querySelectorAll('#leafious-buttons [data-plat]').forEach(btn => {
         const k = btn.dataset.plat, name = NAMES[k];
@@ -130,15 +127,9 @@
             if (S.iosLink) { btn.href = S.iosLink; btn.target = '_blank'; btn.rel = 'noopener'; }
             return;
           }
+          // Always the newest version, served from 4leafsoftware.com.
           btn.textContent = 'Download for ' + name + ' →';
-          btn.href = 'https://github.com/Kottonmouthleaf/leafious-updates/releases/latest';
-          getReleases().then(rels => {
-            for (const r of rels) {
-              if (r.draft || r.prerelease) continue;
-              const file = (r.assets || []).find(f => FILES[k].test(f.name));
-              if (file) { btn.href = file.browser_download_url; break; }
-            }
-          });
+          btn.href = '/download/' + k;
         } else if (S.betaEmail) {
           // Invite-only: send a beta application for this platform.
           btn.textContent = name + ' beta →';

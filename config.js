@@ -2,10 +2,11 @@
 window.SITE = {
   // Leafious downloads, one switch per platform:
   //   false = invite-only beta (button sends a beta application email)
-  //   true  = public (button downloads the newest installer for that platform)
+  //   true  = public (button downloads the newest installer for that platform,
+  //           through 4leafsoftware.com/download/windows or /download/android)
   leafious: {
-    windows: false,
-    android: false,
+    windows: true,
+    android: true,
     ios: false
   },
 
