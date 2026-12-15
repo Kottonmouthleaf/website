@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -150,13 +150,15 @@
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="config.js"></script>
-  <script src="products.js?v=2"></script>
+  <script src="products.js?v=3"></script>
   <script>
     // Builds the product cards and filters from products.js.
     // Download buttons follow the switches in config.js.
     (function () {
       const S = window.SITE || {};
-      const PRODUCTS = window.PRODUCTS || [];
+      // A product with a liveSwitch that is off in config.js shows as "Coming soon".
+      const PRODUCTS = (window.PRODUCTS || []).map(p =>
+        p.liveSwitch && !S[p.liveSwitch] ? Object.assign({}, p, { status: 'soon', link: null, downloads: null }) : p);
       const NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
       const STATUS = { available: 'Available', beta: 'Beta', soon: 'Coming soon' };
       const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -197,7 +199,7 @@
         } else if (p.link) {
           action = '<a class="btn btn-primary" href="' + esc(p.link.href) + '"' + (/^https?:/.test(p.link.href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(p.link.text) + '</a>';
         } else if (p.status === 'soon') {
-          action = '<span class="btn btn-disabled" aria-disabled="true">In development</span>';
+          action = '<button class="btn btn-disabled" type="button" disabled>Coming soon</button>';
         }
         const plats = (p.platforms || []).map(x => '<li>' + esc(x) + '</li>').join('');
         const notes = p.patchNotes && p.status !== 'soon' ? '<a class="small-link" href="patch-notes.html#' + esc(p.id) + '">Patch notes</a>' : '';

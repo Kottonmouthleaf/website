@@ -119,7 +119,8 @@ h1 { font-weight: 800; font-size: clamp(2.3rem, 5.2vw, 4rem); line-height: 1.06;
 .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 26px rgba(57,255,136,.75); }
 .btn-ghost { border: 1px solid var(--neon); color: var(--neon); }
 .btn-ghost:hover { background: rgba(57,255,136,.1); }
-.btn-disabled { border: 1px dashed var(--border); color: var(--muted); cursor: not-allowed; }
+.btn-disabled { border: 1px dashed var(--border); color: var(--muted); cursor: not-allowed; background: transparent; font-family: inherit; opacity: .75; }
+.btn-disabled:hover { transform: none; box-shadow: none; }
 .btn-lg { padding: 14px 26px; font-size: 1rem; }
 
 /* Sections */
