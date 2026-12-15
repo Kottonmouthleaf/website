@@ -35,6 +35,10 @@ async function route(req, env, ctx) {
   const m = req.method;
   if (m === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(req) });
 
+  // Leafious owner panel (/admin/leafious). Passes the owner-signed request on to the
+  // Leafious server unchanged; that server checks the owner signature, not this one.
+  if (p === '/api/leafious/admin' && m === 'POST') return leafiousAdmin(req);
+
   // Public store
   if (p === '/api/store/config' && m === 'GET') return storeConfig(env);
   if (p === '/api/checkout/create-order' && m === 'POST') return createOrder(req, env);
@@ -694,6 +698,14 @@ async function adminStatus(env) {
     licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE COALESCE(source,'paypal') <> 'free'").first()).n,
     free_licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE source = 'free' AND status = 'active'").first()).n,
     free_downloads: (await env.DB.prepare('SELECT COUNT(*) AS n FROM free_downloads').first()).n });
+}
+
+async function leafiousAdmin(req) {
+  const r = await fetch('https://api.4leafsoftware.com/v1/admin', {
+    method: 'POST', body: await req.text(),
+    headers: { 'Content-Type': 'application/json', 'X-Signature': req.headers.get('X-Signature') || '' }
+  });
+  return new Response(await r.text(), { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 // ---------- free checkout ($0) ----------
