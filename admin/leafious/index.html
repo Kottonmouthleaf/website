@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leafious owner panel | 4Leaf</title>
+  <meta name="description" content="Owner page." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/store.css?v=3" />
+  <style>
+    .kv td:first-child { color: var(--muted, #9bb3a3); width: 42%; }
+    .ok { color: #39d98a; } .bad { color: #ff6b6b; }
+    .plans-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .6rem; }
+    textarea { width: 100%; min-height: 4.5rem; font: inherit; }
+  </style>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/admin/">Store admin</a>
+    </nav>
+  </header>
+  <main class="page page-narrow">
+    <p class="eyebrow">Owner</p>
+    <h1 class="section-title">Leafious owner panel</h1>
+
+    <!-- Step 1: unlock with the owner key. The key stays in this browser tab only:
+         it is never uploaded or saved. Closing the tab forgets it. -->
+    <div class="panel" id="unlock"><div class="panel-body">
+      <h2>Unlock with your owner key</h2>
+      <p class="muted small">Pick your Leafious owner key file (from your key backup), or paste the key. It stays on this computer: it is never sent anywhere or saved, and closing this tab forgets it.</p>
+      <label class="field">Owner key file<input id="k-file" type="file" /></label>
+      <label class="field">…or paste the key<textarea id="k-text" spellcheck="false" autocomplete="off"></textarea></label>
+      <div id="k-msg" class="notice err" hidden></div>
+      <div><button class="btn btn-primary" id="k-go" type="button">Unlock</button></div>
+    </div></div>
+
+    <div id="panel" class="stack" hidden>
+      <div id="msg" class="notice" hidden></div>
+
+      <div class="panel"><div class="panel-body">
+        <h2>Right now</h2>
+        <table class="data kv"><tbody id="status"></tbody></table>
+      </div></div>
+
+      <div class="panel"><div class="panel-body">
+        <h2>1. PayPal keys</h2>
+        <p class="muted small">Paste the Client ID and Secret of your PayPal app (developer.paypal.com → Apps &amp; Credentials, top switch on <b>Live</b> for real money). Saving checks them with PayPal first and sets up payment alerts.</p>
+        <div class="grid-2">
+          <label class="field">Which<select id="p-env"><option value="live">Live (real money)</option><option value="sandbox">Sandbox (test money)</option></select></label>
+          <label class="field">Client ID<input id="p-id" autocomplete="off" spellcheck="false" /></label>
+        </div>
+        <label class="field">Secret<input id="p-secret" type="password" autocomplete="off" /></label>
+        <div><button class="btn btn-primary" id="p-save" type="button">Save PayPal keys</button></div>
+      </div></div>
+
+      <div class="panel"><div class="panel-body">
+        <h2>2. Prices</h2>
+        <p class="muted small">Change a price, click Save settings (below), then Send prices to PayPal. People who already pay keep their old price.</p>
+        <div id="plans" class="stack"></div>
+        <div class="row">
+          <button class="btn btn-ghost btn-sm" id="sync-live" type="button">Send prices to PayPal (Live)</button>
+          <button class="btn btn-ghost btn-sm" id="sync-sandbox" type="button">Send prices to PayPal (Sandbox)</button>
+        </div>
+      </div></div>
+
+      <div class="panel"><div class="panel-body">
+        <h2>3. Settings</h2>
+        <div class="grid-2">
+          <label class="field">Who can use Leafious<select id="s-mode">
+            <option value="unlimited">Free for everyone (no paywall)</option>
+            <option value="trial">Free trial, then subscribe</option>
+            <option value="subscribe">Must subscribe (no trial)</option>
+          </select></label>
+          <label class="field">Free trial length (days)<input id="s-days" type="number" min="1" max="60" /></label>
+          <label class="field">Payments<select id="s-env"><option value="live">Live (real money)</option><option value="sandbox">Sandbox (test money)</option></select></label>
+          <label class="field">Beta testers get free (months)<input id="s-bmonths" type="number" min="0" max="24" /></label>
+        </div>
+        <label class="field">Beta cutoff: anyone who used Leafious before this time is a beta tester
+          <input id="s-cutoff" type="datetime-local" /></label>
+        <div><button class="btn btn-ghost btn-sm" id="s-now" type="button">Set cutoff to right now</button></div>
+        <label class="field">Subscribe screen title<input id="s-stitle" /></label>
+        <label class="field">Subscribe screen message (optional)<input id="s-smsg" /></label>
+        <label class="field">Banner shown to everyone in the app (optional)<input id="s-banner" /></label>
+        <div><button class="btn btn-primary" id="s-save" type="button">Save settings</button></div>
+        <p class="muted small">Apps pick up saved settings the next time they check in.</p>
+      </div></div>
+
+      <div class="panel"><div class="panel-body">
+        <h2>Subscribers</h2>
+        <div><button class="btn btn-ghost btn-sm" id="subs-load" type="button">Show subscribers</button></div>
+        <div class="table-wrap"><table class="data"><thead><tr><th>Key</th><th>Email</th><th>Plan</th><th>Status</th><th>Active until</th><th>Devices</th></tr></thead><tbody id="subs"></tbody></table></div>
+      </div></div>
+    </div>
+  </main>
+
+  <script>
+  (function () {
+    // Talks straight to the Leafious server. Every request is signed with the owner key
+    // in this tab (Ed25519), exactly like the owner panel in the app did.
+    const API = 'https://api.4leafsoftware.com';
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const b64e = u8 => { let s = ''; for (const b of new Uint8Array(u8)) s += String.fromCharCode(b); return btoa(s); };
+    const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const utf8 = s => new TextEncoder().encode(s);
+    let ownerKey = null, cfg = null, state = null;
+
+    function show(text, ok) { const m = $('msg'); m.hidden = !text; m.textContent = text || ''; m.className = 'notice' + (ok ? ' ok' : ' err'); if (text) m.scrollIntoView({ block: 'nearest' }); }
+
+    // ---------- reading the owner key ----------
+    const PKCS8_PREFIX = [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20];
+    function decodeAny(s) {
+      s = s.trim();
+      if (/^-----BEGIN/.test(s)) s = s.replace(/-----[^-]+-----/g, '');
+      s = s.replace(/\s+/g, '');
+      if (/^[0-9a-f]+$/i.test(s) && s.length % 2 === 0 && (s.length === 64 || s.length === 96 || s.length === 128))
+        return Uint8Array.from(s.match(/../g), h => parseInt(h, 16));
+      try { return b64d(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); } catch { return null; }
+    }
+    function toPkcs8(bytes) {
+      if (!bytes) return null;
+      if (bytes.length === 48 && bytes[0] === 0x30) return bytes;
+      if (bytes.length > 48 && bytes[0] === 0x30) return bytes; // pkcs8 with public key attached
+      const seed = bytes.length === 32 ? bytes : bytes.length === 64 ? bytes.slice(0, 32) : null;
+      if (!seed) return null;
+      const out = new Uint8Array(48); out.set(PKCS8_PREFIX); out.set(seed, 16); return out;
+    }
+    // A key file may be plain text, PEM, or JSON holding several keys. Collect every candidate,
+    // owner-looking names first; the server tells us which one is right.
+    function candidates(text) {
+      const list = [];
+      try {
+        const o = JSON.parse(text);
+        const walk = (v, name) => {
+          if (typeof v === 'string') { const k = toPkcs8(decodeAny(v)); if (k) list.push({ name, k }); }
+          else if (v && typeof v === 'object') for (const [n, x] of Object.entries(v)) walk(x, name ? name + '.' + n : n);
+        };
+        walk(o, '');
+        list.sort((a, b) => (/owner/i.test(b.name) - /owner/i.test(a.name)) || (/public/i.test(a.name) - /public/i.test(b.name)));
+      } catch {
+        for (const line of [text, ...text.split(/\r?\n/)]) { const k = toPkcs8(decodeAny(line.includes('=') && !/^[A-Za-z0-9+/]+=*$/.test(line.trim()) ? line.split(/[:=]\s*/).pop() : line)); if (k) list.push({ name: '', k }); }
+      }
+      return list;
+    }
+    async function importKey(pkcs8) { return crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign']); }
+    async function sign(key, bytes) { return b64e(await crypto.subtle.sign({ name: 'Ed25519' }, key, bytes)); }
+
+    async function call(action, data, key = ownerKey) {
+      const raw = JSON.stringify({ action, ts: new Date().toISOString(), data: data || {} });
+      const r = await fetch(API + '/v1/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Signature': await sign(key, utf8(raw)) }, body: raw });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { const e = new Error(j.error || ('Error ' + r.status)); e.status = r.status; throw e; }
+      return j;
+    }
+
+    $('k-go').addEventListener('click', async () => {
+      const m = $('k-msg'); m.hidden = true;
+      let text = $('k-text').value;
+      if ($('k-file').files[0]) text = await $('k-file').files[0].text();
+      if (!text.trim()) { m.hidden = false; m.textContent = 'Pick your key file or paste the key first.'; return; }
+      if (!crypto.subtle || !crypto.subtle.importKey) { m.hidden = false; m.textContent = 'This browser can\'t do this. Use an up-to-date Chrome or Edge.'; return; }
+      const list = candidates(text);
+      for (const c of list) {
+        try {
+          const key = await importKey(c.k);
+          state = await call('getState', {}, key);
+          ownerKey = key;
+          $('k-text').value = ''; $('k-file').value = '';
+          $('unlock').hidden = true; $('panel').hidden = false;
+          render();
+          return;
+        } catch (e) { if (e.status !== 401 && !/Ed25519|not supported|DataError|import/i.test(e.message + e.name)) { m.hidden = false; m.textContent = e.message; return; } }
+      }
+      m.hidden = false;
+      m.textContent = list.length ? 'That isn\'t the Leafious owner key (the server didn\'t accept it). Try the other key file in your backup.' : 'Couldn\'t find a key in that. Pick the owner key file from your key backup.';
+    });
+
+    // ---------- showing and saving ----------
+    function readCfg() {
+      try { const e = JSON.parse(state.config); return JSON.parse(new TextDecoder().decode(b64d(e.payload))); } catch { return {}; }
+    }
+    const localInput = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+    const nice = iso => iso ? new Date(iso).toLocaleString() : '';
+    const MODES = { unlimited: 'Free for everyone (no paywall)', trial: 'Free trial, then subscribe', subscribe: 'Must subscribe' };
+
+    function render() {
+      cfg = readCfg();
+      const pl = state.paypal || {};
+      const ppLine = w => { const p = pl[w] || {}; if (!p.clientId) return '<span class="bad">no keys</span>';
+        const plans = Object.keys(p.planmap || {}).filter(k => !k.includes('@')).length;
+        return '<span class="ok">keys saved</span> · alerts ' + (p.webhookId ? '<span class="ok">on</span>' : '<span class="bad">off</span>') + ' · prices sent: ' + (plans ? '<span class="ok">' + plans + '</span>' : '<span class="bad">none</span>'); };
+      const beta = cfg.beta || {};
+      $('status').innerHTML = [
+        ['Who can use it', esc(MODES[cfg.mode] || cfg.mode || 'not set') + (cfg.mode === 'trial' && cfg.trial ? ' (' + esc(cfg.trial.days) + ' days)' : '')],
+        ['Payments', cfg.env === 'live' ? '<span class="ok">Live (real money)</span>' : 'Sandbox (test money)'],
+        ['PayPal Live', ppLine('live')],
+        ['PayPal Sandbox', ppLine('sandbox')],
+        ['Beta testers', beta.cutoff ? esc(beta.months) + ' months free for anyone who used it before ' + esc(nice(beta.cutoff)) : '<span class="bad">off (no cutoff set)</span>'],
+        ['Devices that have used Leafious', esc(state.betaDevices)],
+        ['Settings saved', esc(nice(cfg.issued))]
+      ].map(([a, b]) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>').join('');
+
+      $('plans').innerHTML = (cfg.plans || []).map((p, i) =>
+        '<div class="plans-row"><label class="field">Name<input data-i="' + i + '" data-f="name" value="' + esc(p.name) + '"></label>' +
+        '<label class="field">Price (' + esc(p.currency || 'USD') + ')<input data-i="' + i + '" data-f="price" value="' + esc(p.price) + '"></label>' +
+        '<label class="field">Every<select data-i="' + i + '" data-f="interval"><option value="month"' + (p.interval === 'month' ? ' selected' : '') + '>month</option><option value="year"' + (p.interval === 'year' ? ' selected' : '') + '>year</option></select></label></div>').join('');
+
+      $('s-mode').value = cfg.mode || 'unlimited';
+      $('s-days').value = (cfg.trial && cfg.trial.days) || 3;
+      $('s-env').value = cfg.env === 'live' ? 'live' : 'sandbox';
+      $('s-bmonths').value = beta.months != null ? beta.months : 3;
+      $('s-cutoff').value = localInput(beta.cutoff);
+      $('s-stitle').value = (cfg.subscribe && cfg.subscribe.title) || '';
+      $('s-smsg').value = (cfg.subscribe && cfg.subscribe.message) || '';
+      $('s-banner').value = cfg.banner || '';
+    }
+    async function refresh() { state = await call('getState'); render(); }
+    function busy(btn, fn) {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true; show('');
+        try { await fn(); } catch (e) { show(e.message); } finally { btn.disabled = false; }
+      });
+    }
+
+    $('s-now').addEventListener('click', () => { $('s-cutoff').value = localInput(new Date().toISOString()); });
+
+    busy($('p-save'), async () => {
+      const env = $('p-env').value, clientId = $('p-id').value.trim(), secret = $('p-secret').value.trim();
+      if (!clientId || !secret) throw new Error('Paste both the Client ID and the Secret.');
+      await call('setPaypal', { env, clientId, secret });
+      $('p-id').value = ''; $('p-secret').value = '';
+      await refresh();
+      show('PayPal ' + env + ' keys saved and checked with PayPal. Next: Send prices to PayPal (' + env + ').', true);
+    });
+
+    function plansFromForm() {
+      const plans = JSON.parse(JSON.stringify(cfg.plans || []));
+      document.querySelectorAll('#plans [data-i]').forEach(el => { plans[+el.dataset.i][el.dataset.f] = el.value.trim(); });
+      for (const p of plans) if (!/^\d+(\.\d{1,2})?$/.test(p.price) || Number(p.price) <= 0) throw new Error('Check the prices: use numbers like 9.99');
+      return plans.map(p => ({ ...p, price: Number(p.price).toFixed(2) }));
+    }
+    for (const env of ['live', 'sandbox']) busy($('sync-' + env), async () => {
+      const plans = cfg.plans || [];
+      const r = await call('syncPlans', { env, plans });
+      await refresh();
+      show('Prices sent to PayPal (' + env + '): ' + Object.keys(r.planmap || {}).filter(k => !k.includes('@')).length + ' plans ready.', true);
+    });
+
+    busy($('s-save'), async () => {
+      const mode = $('s-mode').value, env = $('s-env').value;
+      const days = Math.max(1, Math.round(Number($('s-days').value) || 3));
+      const months = Math.max(0, Math.round(Number($('s-bmonths').value) || 0));
+      const cutoff = $('s-cutoff').value ? new Date($('s-cutoff').value).toISOString() : null;
+      const plans = plansFromForm();
+      if (mode !== 'unlimited') {
+        const pp = (state.paypal || {})[env] || {};
+        const ready = pp.clientId && plans.every(p => { const m = (pp.planmap || {})[p.id]; return m && m.paypalPlanId && m.price === p.price && m.interval === p.interval; });
+        const priceChanged = JSON.stringify(plans) !== JSON.stringify(cfg.plans);
+        if (!pp.clientId) throw new Error('Save the PayPal ' + env + ' keys first (step 1), or people won\'t be able to pay.');
+        if (!ready && !priceChanged) throw new Error('Send prices to PayPal (' + env + ') first (step 2), or people won\'t be able to pay.');
+      }
+      if (months > 0 && !cutoff) throw new Error('Set the beta cutoff (the "right now" button), or beta testers won\'t get their free months.');
+      const now = new Date();
+      const next = { ...cfg, v: cfg.v || 1, seq: Math.max(now.getTime(), (cfg.seq || 0) + 1), issued: now.toISOString(),
+        mode, env, plans,
+        trial: { ...(cfg.trial || {}), kind: (cfg.trial && cfg.trial.kind) || 'days', days },
+        beta: { ...(cfg.beta || {}), months, cutoff },
+        subscribe: { ...(cfg.subscribe || {}), title: $('s-stitle').value.trim(), message: $('s-smsg').value.trim() },
+        banner: $('s-banner').value.trim() };
+      const payload = utf8(JSON.stringify(next));
+      const envelope = JSON.stringify({ payload: b64e(payload), sig: await sign(ownerKey, payload) });
+      const pricesNew = JSON.stringify(plans) !== JSON.stringify(cfg.plans);
+      await call('publishConfig', { envelope });
+      await refresh();
+      show('Settings saved. Apps pick them up the next time they check in.' + (pricesNew ? ' Prices changed: now click Send prices to PayPal.' : ''), true);
+    });
+
+    busy($('subs-load'), async () => {
+      const r = await call('listSubscribers');
+      $('subs').innerHTML = (r.subscribers || []).map(s => '<tr><td>' + esc(s.key) + '</td><td>' + esc(s.email || s.note) + '</td><td>' + esc(s.plan || s.status) + '</td><td>' +
+        (s.revoked ? 'turned off' : esc(s.status)) + '</td><td>' + esc(nice(s.activeUntil)) + '</td><td>' + esc((s.devices || []).length) + '</td></tr>').join('') ||
+        '<tr><td colspan="6" class="muted">No subscribers yet.</td></tr>';
+    });
+  })();
+  </script>
+</body>
+</html>
