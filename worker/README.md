@@ -14,3 +14,15 @@ Runs at `4leafsoftware.com/api/*` as a Cloudflare Pages Function (`/functions/ap
 `POST /api/license/verify` with JSON `{ product_id, license_key, machine_id, machine_name, app_version }`.
 Returns `{ valid, reason?, updates_until, latest_version, latest_allowed, payload, signature }`.
 `signature` is Ed25519 over `payload`; the public key is at `GET /api/license/public-key`, so a program can keep the signed answer and trust it offline.
+
+## Gearleaf's built-in license check
+
+Gearleaf 1.5 already has a license client. In Gearleaf's settings, **License server URL** must be
+`https://4leafsoftware.com/api/gearleaf/v1` (the build's default is a placeholder). It calls:
+
+- `POST /api/gearleaf/v1/activate` `{ license_key, install_id, machine, app_version }`
+- `POST /api/gearleaf/v1/check` `{ license_key, install_id, app_version }`
+
+and reads `{ license_id, status, update_eligible, cloud_backup_enabled, latest_version, download_url, sha256, message }`.
+Keys are `GL-XXXXX-XXXXX-XXXXX-CCCCC`; the last group is the checksum Gearleaf checks offline (`keySalt` in `src/products.js`).
+Each Gearleaf install (`install_id`) uses one of the license's PC slots.

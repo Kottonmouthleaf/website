@@ -53,9 +53,9 @@
         <p class="muted small">Buyers can download a version if it was uploaded before they bought, or while their updates plan is active.</p>
         <div class="grid-2">
           <label class="field">Product<select id="r-product"></select></label>
-          <label class="field">Version<input id="r-version" placeholder="1.0.0" /></label>
+          <label class="field">Version<input id="r-version" placeholder="1.5.2" /></label>
         </div>
-        <label class="field">Installer (.exe)<input id="r-file" type="file" accept=".exe,.msi,.zip" /></label>
+        <label class="field">Program file (Gearleaf.exe)<input id="r-file" type="file" accept=".exe,.msi,.zip" /></label>
         <div><button class="btn btn-primary" id="upload" type="button">Upload</button></div>
         <h3>Versions</h3>
         <div class="table-wrap"><table class="data"><thead><tr><th>Product</th><th>Version</th><th>File</th><th>Uploaded</th></tr></thead><tbody id="releases"></tbody></table></div>
@@ -105,8 +105,10 @@
       const f = $('r-file').files[0], v = $('r-version').value.trim();
       if (!f || !v) return say('Choose the installer and type its version number.', true);
       try {
+        say('Checking ' + f.name + '…');
+        const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join('');
         say('Uploading ' + f.name + '… keep this tab open.');
-        const q = new URLSearchParams({ product: $('r-product').value, version: v, filename: f.name });
+        const q = new URLSearchParams({ product: $('r-product').value, version: v, filename: f.name, sha256: sha });
         await adminApi('/admin/releases?' + q, { method: 'PUT', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
         say('Uploaded ' + f.name + '.'); refresh();
       } catch (e) { say(e.message, true); }

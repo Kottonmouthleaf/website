@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS licenses (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  license_key TEXT NOT NULL UNIQUE,          -- GL-XXXX-XXXX-XXXX
+  license_key TEXT NOT NULL UNIQUE,          -- GL-XXXXX-XXXXX-XXXXX-CCCCC (Gearleaf)
   product_id TEXT NOT NULL,                  -- 'gearleaf', 'leafious', ...
   customer_email TEXT NOT NULL,
   customer_name TEXT,
@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS releases (
   size INTEGER,
   released_at TEXT NOT NULL,
   notes TEXT,
+  sha256 TEXT,                               -- hex, checked by the program after download
   PRIMARY KEY (product_id, version)
 );
 
