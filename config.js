@@ -16,6 +16,9 @@ window.SITE = {
   // the iOS button opens this link (your App Store or TestFlight link).
   iosLink: '',
 
+  // Where the "Get in touch" button sends email. Leave empty to use betaEmail.
+  contactEmail: '',
+
   // Where beta applications go.
   betaEmail: 'carleaf94@gmail.com'
 };

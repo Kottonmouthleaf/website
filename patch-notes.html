@@ -9,21 +9,21 @@
   <link rel="icon" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=2" />
   <style>
     .notes-wrap { max-width: 860px; margin: 0 auto; padding: 56px clamp(16px, 5vw, 32px) 80px; }
     .notes-wrap h1 { font-size: clamp(2rem, 5vw, 3rem); text-align: center; margin-bottom: 10px; }
     .notes-sub { text-align: center; color: var(--muted); margin-bottom: 36px; }
     .tabs { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 32px; }
-    .tab { font: 600 1rem "Inter", sans-serif; padding: 10px 20px; border-radius: 999px; cursor: pointer;
+    .tab { font: 600 .95rem "Inter", sans-serif; padding: 10px 20px; border-radius: 999px; cursor: pointer;
            background: transparent; color: var(--muted); border: 1px solid var(--border); transition: all .2s; }
     .tab:hover { color: var(--neon); border-color: var(--neon); }
     .tab[aria-selected="true"] { background: var(--neon); color: #03140a; border-color: var(--neon); box-shadow: 0 0 18px rgba(57,255,136,.45); }
     .panel[hidden] { display: none; }
     .entry { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px 28px; margin-bottom: 20px; }
     .entry-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-    .entry-head h2 { font-family: "Orbitron", sans-serif; font-size: 1.3rem; color: var(--neon); }
+    .entry-head h2 { font-size: 1.3rem; font-weight: 700; color: var(--neon); }
     .entry-date { color: var(--gold); font-size: .9rem; letter-spacing: .5px; }
     .entry-latest { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; background: var(--gold); color: #1a1200; padding: 3px 9px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
     .entry-body { color: var(--text); }
@@ -52,7 +52,7 @@
   <header class="nav">
     <a href="./" class="brand">
       <img src="assets/logo.png" alt="" class="brand-logo" />
-      <span>4Leaf</span>
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
     </a>
     <nav>
       <a href="./#products">Products</a>
@@ -62,6 +62,7 @@
   </header>
 
   <main class="notes-wrap">
+    <p class="eyebrow" style="text-align:center">Updates</p>
     <h1 class="section-title">Patch Notes</h1>
     <p class="notes-sub">Every update, product by product.</p>
 
@@ -70,12 +71,19 @@
   </main>
 
   <footer class="footer">
-    <nav class="footer-nav">
-      <a href="./#products">Products</a>
-      <a href="patch-notes.html">Patch Notes</a>
-      <a href="./#about">About</a>
-    </nav>
-    <p>© <span id="year"></span> 4Leaf Software &amp; Development</p>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a href="./" class="brand"><img src="assets/logo.png" alt="" class="brand-logo" /><span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span></a>
+        <p>Independent software studio building desktop, mobile, AI and web products.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <b>Explore</b>
+        <a href="./#products">Products</a>
+        <a href="patch-notes.html">Patch Notes</a>
+        <a href="./#about">About</a>
+      </nav>
+    </div>
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="mono">studio.build(nextIdea);</span></div>
   </footer>
 
   <script src="config.js"></script>

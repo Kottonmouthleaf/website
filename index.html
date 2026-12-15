@@ -12,8 +12,9 @@
   <link rel="icon" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=2" />
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
   <div class="grid-bg" aria-hidden="true"></div>
@@ -21,7 +22,7 @@
   <header class="nav">
     <a href="#top" class="brand">
       <img src="assets/logo.png" alt="" class="brand-logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'brand-fallback',textContent:'☘'}))" />
-      <span>4Leaf</span>
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
     </a>
     <nav>
       <a href="#products">Products</a>
@@ -32,31 +33,57 @@
 
   <main id="top">
     <section class="hero">
-      <div class="logo-ring">
-        <img src="assets/logo.png" alt="4Leaf Software & Development clover mascot logo" class="hero-logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'hero-fallback',textContent:'☘'}))" />
+      <div class="hero-copy">
+        <p class="kicker">Independent software studio</p>
+        <h1>We build software that <span class="accent">people actually use</span>.</h1>
+        <p class="lead">4Leaf Software &amp; Development designs, builds and supports its own programs: desktop and mobile apps, AI tools, web tools and guides. Every product starts with a real problem and keeps improving after launch.</p>
+        <div class="cta-row">
+          <a href="#products" class="btn btn-primary btn-lg">Explore products</a>
+          <a href="#contact" class="btn btn-ghost btn-lg">Work with us</a>
+        </div>
       </div>
-      <p class="eyebrow">4Leaf Software &amp; Development</p>
-      <h1>Software that <span class="glow">works for you</span>.</h1>
-      <p class="lead">An independent studio building apps, tools and guides for desktop, mobile and the web. Every product starts from a real problem and keeps improving long after launch.</p>
-      <div class="cta-row">
-        <a href="#products" class="btn btn-primary">Browse products</a>
-        <a href="patch-notes.html" class="btn btn-ghost">Latest updates</a>
+      <div class="hero-visual">
+        <div class="window">
+          <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">studio.js</span><span class="win-tag">4Leaf</span></div>
+          <div class="editor" id="editor" aria-label="Decorative code sample">
+            <div class="ln" data-n="1"><span class="c-com">// 4Leaf Software &amp; Development</span></div>
+            <div class="ln" data-n="2"><span class="c-key">const</span> studio = {</div>
+            <div class="ln" data-n="3">  name: <span class="c-str">"4Leaf"</span>,</div>
+            <div class="ln" data-n="4">  builds: [<span class="c-str">"desktop"</span>, <span class="c-str">"mobile"</span>, <span class="c-str">"web"</span>, <span class="c-str">"ai"</span>],</div>
+            <div class="ln" data-n="5">  products: <span class="c-num" id="code-count">0</span>,</div>
+            <div class="ln" data-n="6">  status: <span class="c-str">"shipping"</span>,</div>
+            <div class="ln" data-n="7">};</div>
+            <div class="ln" data-n="8"> </div>
+            <div class="ln" data-n="9">studio.<span class="c-fn">build</span>(nextIdea);<span class="cursor"></span></div>
+          </div>
+          <div class="status-bar"><span><b>●</b> main</span><span>JavaScript</span><span>UTF-8</span><span>✓ all checks passed</span></div>
+        </div>
+        <img src="assets/logo.png" alt="" class="hero-badge" onerror="this.remove()" />
       </div>
-      <ul class="stats" id="stats" aria-label="At a glance"></ul>
     </section>
 
-    <section class="section">
-      <h2 class="section-title">What we build</h2>
+    <div class="stats-wrap"><ul class="stats" id="stats" aria-label="At a glance"></ul></div>
+
+    <section class="section" id="services">
+      <div class="section-head">
+        <p class="eyebrow">What we do</p>
+        <h2 class="section-title">Software for every screen</h2>
+        <p class="section-sub">From a Windows app to an AI assistant to a guide you read in your browser, we take an idea all the way to a finished product.</p>
+      </div>
       <div class="pillars">
-        <div class="pillar"><span class="pillar-icon">🖥️</span><h3>Desktop apps</h3><p>Fast, focused programs for Windows.</p></div>
-        <div class="pillar"><span class="pillar-icon">📱</span><h3>Mobile apps</h3><p>Android and iOS apps that go where you go.</p></div>
-        <div class="pillar"><span class="pillar-icon">🤖</span><h3>AI &amp; automation</h3><p>Assistants and tools that take busywork off your hands.</p></div>
-        <div class="pillar"><span class="pillar-icon">🌐</span><h3>Web &amp; guides</h3><p>Online tools, books and playbooks you can open anywhere.</p></div>
+        <div class="pillar reveal"><span class="pillar-icon">&gt;_</span><h3>Desktop apps</h3><p>Fast, focused programs for Windows.</p><ul><li>Simple installers</li><li>Built to run all day</li></ul></div>
+        <div class="pillar reveal"><span class="pillar-icon">{ }</span><h3>Mobile apps</h3><p>Android and iOS apps that go where you go.</p><ul><li>Android and iOS</li><li>Phone and tablet</li></ul></div>
+        <div class="pillar reveal"><span class="pillar-icon">AI</span><h3>AI &amp; automation</h3><p>Assistants and tools that take repetitive work off your hands.</p><ul><li>Voice and chat control</li><li>Runs on your own machine</li></ul></div>
+        <div class="pillar reveal"><span class="pillar-icon">&lt;/&gt;</span><h3>Web &amp; guides</h3><p>Online tools, books and playbooks you can open anywhere.</p><ul><li>No install needed</li><li>Always up to date</li></ul></div>
       </div>
     </section>
 
     <section id="products" class="section">
-      <h2 class="section-title">Products</h2>
+      <div class="section-head">
+        <p class="eyebrow">Products</p>
+        <h2 class="section-title">What we've built</h2>
+        <p class="section-sub">Released, in beta and on the way. Pick a category to filter.</p>
+      </div>
       <div class="filters" id="filters" role="toolbar" aria-label="Filter products"></div>
       <div class="cards" id="product-list">
         <noscript><p class="empty">Turn on JavaScript to see our products.</p></noscript>
@@ -64,22 +91,61 @@
       <p class="empty" id="no-results" hidden>Nothing here yet. More is on the way.</p>
     </section>
 
-    <section id="about" class="section about">
-      <h2 class="section-title">About</h2>
-      <div class="about-body">
-        <p>4Leaf Software &amp; Development is an independent software studio. We design, build and support our own programs, from desktop and mobile apps to AI assistants, web tools and guides.</p>
-        <p>We started out making tools for live creators, and the same approach carries into everything we make: start from a real problem, build something that solves it, use it ourselves, and keep improving it with the people who use it.</p>
+    <section class="section" id="process">
+      <div class="section-head">
+        <p class="eyebrow">How we work</p>
+        <h2 class="section-title">From idea to release</h2>
+      </div>
+      <div class="steps">
+        <div class="step reveal"><p class="step-num">01</p><h3>Plan</h3><p>Start from a real problem and decide exactly what the program needs to do.</p></div>
+        <div class="step reveal"><p class="step-num">02</p><h3>Build</h3><p>Design and code it, then use it ourselves every day.</p></div>
+        <div class="step reveal"><p class="step-num">03</p><h3>Test</h3><p>Open a beta so real users can try it and tell us what to fix.</p></div>
+        <div class="step reveal"><p class="step-num">04</p><h3>Ship &amp; support</h3><p>Release it, publish patch notes and keep improving it.</p></div>
+      </div>
+    </section>
+
+    <section id="about" class="section">
+      <div class="about-grid">
+        <div class="about-text">
+          <p class="eyebrow">About</p>
+          <h2 class="section-title">An independent studio</h2>
+          <p>4Leaf Software &amp; Development is an independent software studio. We design, build and support our own programs, from desktop and mobile apps to AI assistants, web tools and guides.</p>
+          <p>We started out making tools for live creators, and the same approach carries into everything we make: start from a real problem, build something that solves it, use it ourselves, and keep improving it with the people who use it.</p>
+        </div>
+        <ul class="values">
+          <li class="reveal"><b>Built from real problems</b><span>Every product starts with something people actually struggle with.</span></li>
+          <li class="reveal"><b>Supported after launch</b><span>Regular updates with clear, public patch notes.</span></li>
+          <li class="reveal"><b>Talk to the people who build it</b><span>Feedback goes straight to the developer, not a support queue.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="contact">
+      <div class="cta-band reveal">
+        <h2>Have an idea or a question?</h2>
+        <p>Want to join a beta, suggest a feature or talk about a project? Send us a message.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg" id="contact-btn" href="#products">Get in touch</a>
+          <a class="btn btn-ghost btn-lg" href="patch-notes.html">See latest updates</a>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <nav class="footer-nav">
-      <a href="#products">Products</a>
-      <a href="patch-notes.html">Patch Notes</a>
-      <a href="#about">About</a>
-    </nav>
-    <p>© <span id="year"></span> 4Leaf Software &amp; Development</p>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a href="#top" class="brand"><img src="assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" /><span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span></a>
+        <p>Independent software studio building desktop, mobile, AI and web products.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <b>Explore</b>
+        <a href="#products">Products</a>
+        <a href="patch-notes.html">Patch Notes</a>
+        <a href="#about">About</a>
+      </nav>
+    </div>
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="mono">studio.build(nextIdea);</span></div>
   </footer>
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
@@ -136,14 +202,15 @@
         const plats = (p.platforms || []).map(x => '<li>' + esc(x) + '</li>').join('');
         const notes = p.patchNotes && p.status !== 'soon' ? '<a class="small-link" href="patch-notes.html#' + esc(p.id) + '">Patch notes</a>' : '';
         const kind = badge === 'Available' ? 'available' : (p.status || '');
-        return '<article class="card' + (p.status === 'soon' ? ' card-soon' : '') + '" data-category="' + esc(p.category) + '">' +
-          '<div class="card-top"><div class="card-icon">' + esc(p.icon || '☘') + '</div>' +
+        return '<article class="card reveal' + (p.status === 'soon' ? ' card-soon' : '') + '" data-category="' + esc(p.category) + '">' +
+          '<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">' + esc(p.id) + '</span>' +
           (badge ? '<span class="badge badge-' + esc(kind) + '">' + esc(badge) + '</span>' : '') + '</div>' +
-          '<p class="card-cat">' + esc(p.category) + '</p>' +
-          '<h3>' + esc(p.name) + '</h3>' +
+          '<div class="card-body">' +
+          '<div class="card-head"><div class="card-icon">' + esc(p.icon || '☘') + '</div><div><p class="card-cat">' + esc(p.category) + '</p>' +
+          '<h3>' + esc(p.name) + '</h3></div></div>' +
           '<p class="card-text">' + esc(p.summary) + '</p>' +
           (plats ? '<ul class="plat-tags" aria-label="Platforms">' + plats + '</ul>' : '') +
-          action + notes + '</article>';
+          action + notes + '</div></article>';
       }
 
       const list = document.getElementById('product-list');
@@ -164,14 +231,27 @@
         });
       }
 
-      // Little numbers under the hero, worked out from products.js.
+      // Numbers under the hero, worked out from products.js.
       const live = PRODUCTS.filter(p => p.status !== 'soon').length;
       const soon = PRODUCTS.length - live;
       const plats = new Set(PRODUCTS.flatMap(p => p.platforms || []));
+      document.getElementById('code-count').textContent = PRODUCTS.length;
       document.getElementById('stats').innerHTML =
-        '<li><strong>' + live + '</strong> released</li>' +
-        (soon ? '<li><strong>' + soon + '</strong> in development</li>' : '') +
-        '<li><strong>' + plats.size + '</strong> platforms</li>';
+        '<li><strong>' + PRODUCTS.length + '</strong>Products</li>' +
+        '<li><strong>' + live + '</strong>Released</li>' +
+        (soon ? '<li><strong>' + soon + '</strong>In development</li>' : '') +
+        '<li><strong>' + plats.size + '</strong>Platforms</li>';
+
+      // "Get in touch" opens an email to contactEmail (or betaEmail) from config.js.
+      const mail = S.contactEmail || S.betaEmail;
+      if (mail) document.getElementById('contact-btn').href = 'mailto:' + mail + '?subject=' + encodeURIComponent('Hello from 4leafsoftware.com');
+
+      // Gentle fade-in while scrolling.
+      const els = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.1 });
+        els.forEach((e, i) => { e.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(e); });
+      } else els.forEach(e => e.classList.add('in'));
     })();
   </script>
 </body>
