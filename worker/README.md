@@ -1,13 +1,13 @@
-# 4Leaf store server (Cloudflare Worker)
+# 4Leaf store server
 
-Runs at `4leafsoftware.com/api/*`. The pages (`/gearleaf/`, `/account/`, `/admin/`, `/admin/taxes/`) are on GitHub Pages and call it.
+Runs at `4leafsoftware.com/api/*` as a Cloudflare Pages Function (`/functions/api/[[path]].js` loads `src/index.js`). Bindings are in `/wrangler.toml`. The pages (`/gearleaf/`, `/account/`, `/admin/`, `/admin/taxes/`) call it.
 
 - **Selling switch:** `GEARLEAF_LIVE` in `/config.js`. The server reads the same switch, so nobody can buy while it's `false`.
 - **Prices, activations per PC, new products:** `src/products.js`.
 - **PayPal:** reuses the PayPal Business keys saved for Leafious (KV `paypal:live`). PayPal plans and the webhook are created by the "Connect PayPal payment alerts" button on `/admin/`.
 - **Database:** D1 `fourleaf-store`, tables in `schema.sql`. Money is stored in cents.
 - **Installers:** R2 bucket `fourleaf-downloads`, uploaded from `/admin/`.
-- **Owner password:** Worker secret `ADMIN_PASSWORD`.
+- **Owner password:** secret `ADMIN_PASSWORD` on the Cloudflare Pages project `4leafsoftware`.
 
 ## API for programs
 
