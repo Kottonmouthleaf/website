@@ -75,7 +75,7 @@
   <script src="/products.js?v=3"></script>
   <script src="/store.js?v=1"></script>
   <script>
-  (function () {
+  (async function () {
     // Free checkout. Every free or beta download on the site comes here first:
     //   /get/?p=<product id>&platform=windows|android|ios[&v=<version>&file=<GitHub release file>]
     // Without file=, it serves the newest version (4leafsoftware.com/download/<platform>).
@@ -112,6 +112,18 @@
     $('p-name').textContent = p.name + (version ? ' ' + version : '');
     const setSub = () => { $('p-sub').textContent = NAMES[$('f-platform').value] + (version ? '' : ' · newest version'); };
     setSub(); $('f-platform').addEventListener('change', setSub);
+    // Free or paid? The price lives in one place: worker/src/products.js.
+    // A product listed there with a price above $0 is paid, so this page sends people
+    // to its store checkout (PayPal) instead. Everything else is a $0 checkout here.
+    let cfg;
+    try { cfg = await api('/store/config'); }
+    catch (e) { return unavailable('We couldn\'t reach the store. Check your connection and refresh the page.'); }
+    const paid = cfg.products && cfg.products[p.id];
+    if (paid && Number(paid.lifetime_price) > 0) {
+      if (!paid.live) return unavailable(p.name + ' is coming soon.');
+      location.replace(p.storePage || ('/' + p.id + '/'));
+      return;
+    }
     $('form').hidden = false;
 
     const target = () => {
@@ -135,8 +147,9 @@
         await api('/free/claim', { body: { product_id: p.id, platform: $('f-platform').value, version: version || null, email: $('f-email').value.trim(),
           name: $('f-name').value.trim(), agree_terms: true, agree_privacy: true, terms_version: TERMS_VERSION } });
       } catch (err) {
-        // A problem with what they typed stops here. If our server is having a moment, don't block the download.
-        if (err.status === 400) { $('go').disabled = false; return msg(err.message); }
+        // Every download must be recorded with the Terms accepted, so nothing downloads until that works.
+        $('go').disabled = false;
+        return msg(err.status === 400 ? err.message : 'We couldn\'t finish your checkout. Please try again in a moment.');
       }
       const href = target();
       $('dl').href = href;

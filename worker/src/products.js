@@ -1,4 +1,7 @@
 // Products sold through the 4Leaf store. To sell another program, add a block.
+// This is the ONE place prices live. A product on the website that is NOT listed here
+// is free: its downloads use the $0 checkout at /get/. List it here with a price
+// above 0 and /get/ sends people to its paid store page instead.
 //
 //   name            shown on receipts and in PayPal
 //   keyPrefix       start of the license key

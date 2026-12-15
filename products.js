@@ -16,6 +16,11 @@
 //               product shows as "Coming soon" with a disabled button, whatever
 //               status and link say. When it's true, status and link are used.
 //   downloads   (optional) name of the download switches in config.js (see "leafious" there)
+//               Every download goes through a checkout with the Terms and Privacy boxes:
+//               FREE (default): /get/ is a $0 checkout, then the download starts.
+//               PAID: add the product with a price to worker/src/products.js and give it a
+//                     store page (copy /gearleaf/). /get/ then sends people to that page.
+//   storePage   (optional) the paid store page, if it isn't /<id>/
 //   patchNotes  (optional) gives it a Patch Notes tab:
 //                 releasesRepo  GitHub repo whose releases are the notes (automatic)
 //                 file          patch-notes/<id>.md in this website (written by hand)
