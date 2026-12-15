@@ -9,7 +9,11 @@ const BRAND = '4Leaf Software & Development';
 export default {
   async fetch(req, env, ctx) {
     try {
-      if (!schemaReady) { await env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))); schemaReady = true; }
+      if (!schemaReady) {
+        await env.DB.batch(SCHEMA.map(q => env.DB.prepare(q)));
+        for (const q of MIGRATIONS) { try { await env.DB.prepare(q).run(); } catch { /* already done */ } }
+        schemaReady = true;
+      }
       return await route(req, env, ctx);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -20,6 +24,8 @@ export default {
 };
 
 let schemaReady = false;
+// Changes to tables that already exist. Each one fails harmlessly once it's done.
+const MIGRATIONS = ['ALTER TABLE releases ADD COLUMN sha256 TEXT'];
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const fail = (status, msg) => { throw new HttpError(status, msg); };
 
@@ -37,7 +43,9 @@ async function route(req, env, ctx) {
   if (p === '/api/subscription/confirm' && m === 'POST') return confirmSubscription(req, env);
   if (p === '/api/paypal/webhook' && m === 'POST') return paypalWebhook(req, env);
 
-  // Programs call these
+  // Programs call these. Gearleaf's "License server URL" is https://4leafsoftware.com/api/gearleaf/v1
+  const app = p.match(/^\/api\/([a-z0-9-]+)\/v1\/(activate|check)$/);
+  if (app && m === 'POST') return appLicense(req, env, app[1], app[2]);
   if (p === '/api/license/verify' && m === 'POST') return licenseVerify(req, env);
   if (p === '/api/license/public-key' && m === 'GET') return json({ alg: 'Ed25519', public_key: (await signingKeys(env)).publicB64 });
 
@@ -228,7 +236,7 @@ async function issueLicense(env, pend, order, cap) {
   const status = cap.status === 'COMPLETED' ? 'active' : 'pending';
   let key;
   for (let i = 0; i < 5; i++) {
-    key = newKey(prod.keyPrefix);
+    key = await newKey(prod);
     const r = await env.DB.prepare(`INSERT OR IGNORE INTO licenses (license_key, product_id, customer_email, customer_name, customer_state, status,
       purchased_at, updates_until, max_activations, paypal_order_id, paypal_capture_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(key, pend.product_id, pend.customer_email, pend.customer_name, pend.customer_state, status, when, when,
@@ -241,12 +249,21 @@ async function issueLicense(env, pend, order, cap) {
   return lic;
 }
 
-function newKey(prefix) {
-  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  let s = '';
-  for (let i = 0; i < 12; i++) s += A[bytes[i] % 32] + (i % 4 === 3 && i < 11 ? '-' : '');
-  return prefix + '-' + s;
+const KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I
+
+// Same rule the program uses to spot typos offline (Gearleaf: LicenseService.GenerateKey).
+async function newKey(prod) {
+  const pick = bytes => Array.from(bytes, b => KEY_ALPHABET[b % 32]).join('');
+  if (prod.keySalt) {
+    const body = pick(crypto.getRandomValues(new Uint8Array(15)));
+    return `${prod.keyPrefix}-${body.slice(0, 5)}-${body.slice(5, 10)}-${body.slice(10)}-${await keyChecksum(prod, body)}`;
+  }
+  const s = pick(crypto.getRandomValues(new Uint8Array(12)));
+  return `${prod.keyPrefix}-${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
+}
+async function keyChecksum(prod, body) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prod.keySalt + body)));
+  return Array.from(h.slice(0, 5), b => KEY_ALPHABET[b % 32]).join('');
 }
 
 // Puts one PayPal capture in the ledger, using PayPal's own fee breakdown.
@@ -490,6 +507,46 @@ async function licenseVerify(req, env) {
   return json({ ...JSON.parse(payload), payload, signature: b64(sig) });
 }
 
+// Protocol built into the programs (Gearleaf 1.5): POST {server}/activate or /check with
+// { license_key, install_id, machine?, app_version }. The reply's fields are read by name, and
+// a non-200 reply still counts as long as it has "status". The program never locks anyone out.
+async function appLicense(req, env, productId, action) {
+  const prod = PRODUCTS[productId];
+  if (!prod) return json({ status: 'invalid', message: 'Unknown product.' }, 404);
+  const b = await body(req);
+  const key = String(b.license_key || '').trim().toUpperCase();
+  const install = String(b.install_id || '').slice(0, 128);
+  const reply = (status, code, extra = {}) => json({ license_id: null, status, update_eligible: false, cloud_backup_enabled: false,
+    latest_version: null, download_url: null, sha256: null, message: null, ...extra }, code);
+  if (!install) return reply('invalid', 400, { message: 'Missing install id.' });
+  const lic = await env.DB.prepare('SELECT * FROM licenses WHERE license_key = ? AND product_id = ?').bind(key, productId).first();
+  if (!lic) return reply('invalid', 404, { message: "That license key wasn't found. Check it at 4leafsoftware.com/account." });
+  if (lic.status === 'pending') return reply('pending', 200, { license_id: String(lic.id), message: 'Your payment is still clearing with PayPal.' });
+  if (lic.status !== 'active') return reply(lic.status, 403, { license_id: String(lic.id), message: 'This license is no longer active. Contact 4Leaf if you think this is a mistake.' });
+
+  const t = now();
+  const act = await env.DB.prepare('SELECT id FROM activations WHERE license_id = ? AND machine_id = ?').bind(lic.id, install).first();
+  if (act) {
+    await env.DB.prepare('UPDATE activations SET last_seen = ?, app_version = ?, machine_name = COALESCE(?, machine_name) WHERE id = ?')
+      .bind(t, String(b.app_version || '').slice(0, 40) || null, String(b.machine || '').slice(0, 100) || null, act.id).run();
+  } else {
+    const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM activations WHERE license_id = ?').bind(lic.id).first()).n;
+    if (n >= lic.max_activations)
+      return reply('activation_limit', 409, { license_id: String(lic.id), message: `This license is already on ${lic.max_activations} PCs. Remove one at 4leafsoftware.com/account, then try again.` });
+    await env.DB.prepare('INSERT INTO activations (license_id, machine_id, machine_name, app_version, first_seen, last_seen) VALUES (?,?,?,?,?,?)')
+      .bind(lic.id, install, String(b.machine || '').slice(0, 100) || null, String(b.app_version || '').slice(0, 40) || null, t, t).run();
+  }
+  // Newest version this license may have: uploaded before its updates ran out.
+  const rel = await env.DB.prepare('SELECT * FROM releases WHERE product_id = ? AND released_at <= ? ORDER BY released_at DESC LIMIT 1').bind(productId, lic.updates_until).first();
+  const eligible = lic.updates_until > t;
+  return reply('active', 200, {
+    license_id: String(lic.id), update_eligible: eligible, cloud_backup_enabled: true,
+    latest_version: rel ? rel.version : null, sha256: rel && rel.sha256 ? rel.sha256 : null,
+    download_url: rel ? SITE + '/api/download?token=' + await signToken(env, { t: 'dl', l: lic.id, p: productId, v: rel.version }, 2 * 86400) : null,
+    message: action === 'activate' ? 'License activated. Thank you for buying ' + prod.name + '!' : null
+  });
+}
+
 // ---------- tokens (account, admin, download) ----------
 async function hmacKey(env) {
   let s = await setting(env, 'session_secret');
@@ -682,13 +739,17 @@ async function uploadRelease(req, url, env) {
   const id = url.searchParams.get('product'); product(id);
   const version = String(url.searchParams.get('version') || '').trim();
   const name = String(url.searchParams.get('filename') || '').replace(/[^\w.\- ]/g, '');
+  const sha = String(url.searchParams.get('sha256') || '').toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(sha)) fail(400, 'Missing file fingerprint (sha256).');
   if (!/^[\w.\-]{1,40}$/.test(version) || !name) fail(400, 'Version and file name are required.');
   const key = `${id}/${version}/${name}`;
   const len = Number(req.headers.get('content-length')) || 0;
   const data = len && typeof FixedLengthStream !== 'undefined' ? req.body.pipeThrough(new FixedLengthStream(len)) : await req.arrayBuffer();
-  const obj = await env.FILES.put(key, data, { httpMetadata: { contentType: 'application/octet-stream' } });
-  await env.DB.prepare(`INSERT INTO releases (product_id, version, file_key, file_name, size, released_at, notes) VALUES (?,?,?,?,?,?,?)
-      ON CONFLICT(product_id, version) DO UPDATE SET file_key = excluded.file_key, file_name = excluded.file_name, size = excluded.size, notes = excluded.notes`)
-    .bind(id, version, key, name, obj.size, now(), url.searchParams.get('notes') || null).run();
+  let obj;
+  try { obj = await env.FILES.put(key, data, { sha256: sha, httpMetadata: { contentType: 'application/octet-stream' } }); }
+  catch { fail(400, 'The upload was damaged on the way. Please try again.'); }
+  await env.DB.prepare(`INSERT INTO releases (product_id, version, file_key, file_name, size, released_at, notes, sha256) VALUES (?,?,?,?,?,?,?,?)
+      ON CONFLICT(product_id, version) DO UPDATE SET file_key = excluded.file_key, file_name = excluded.file_name, size = excluded.size, notes = excluded.notes, sha256 = excluded.sha256`)
+    .bind(id, version, key, name, obj.size, now(), url.searchParams.get('notes') || null, sha).run();
   return json({ ok: true, size: obj.size });
 }

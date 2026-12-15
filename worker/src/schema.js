@@ -6,7 +6,7 @@ export const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS activations ( id INTEGER PRIMARY KEY AUTOINCREMENT, license_id INTEGER NOT NULL, machine_id TEXT NOT NULL, machine_name TEXT, app_version TEXT, first_seen TEXT NOT NULL, last_seen TEXT NOT NULL, UNIQUE (license_id, machine_id) )',
   "CREATE TABLE IF NOT EXISTS transactions ( id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, paypal_transaction_id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, product_id TEXT NOT NULL, plan_type TEXT NOT NULL, customer_email TEXT, customer_state TEXT, gross_amount INTEGER NOT NULL, paypal_fee INTEGER NOT NULL, net_amount INTEGER NOT NULL, currency TEXT NOT NULL DEFAULT 'USD', status TEXT NOT NULL, license_id INTEGER, related_transaction_id TEXT, raw TEXT )",
   'CREATE INDEX IF NOT EXISTS transactions_date ON transactions(date)',
-  'CREATE TABLE IF NOT EXISTS releases ( product_id TEXT NOT NULL, version TEXT NOT NULL, file_key TEXT NOT NULL, file_name TEXT NOT NULL, size INTEGER, released_at TEXT NOT NULL, notes TEXT, PRIMARY KEY (product_id, version) )',
+  'CREATE TABLE IF NOT EXISTS releases ( product_id TEXT NOT NULL, version TEXT NOT NULL, file_key TEXT NOT NULL, file_name TEXT NOT NULL, size INTEGER, released_at TEXT NOT NULL, notes TEXT, sha256 TEXT, PRIMARY KEY (product_id, version) )',
   'CREATE TABLE IF NOT EXISTS pending_orders ( order_id TEXT PRIMARY KEY, product_id TEXT NOT NULL, customer_email TEXT NOT NULL, customer_name TEXT, customer_state TEXT, amount INTEGER NOT NULL, created_at TEXT NOT NULL )',
   'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)'
