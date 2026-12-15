@@ -12,6 +12,9 @@
 //   platforms   where it runs, e.g. ['Windows', 'Android', 'iOS', 'Web']
 //   summary     a sentence or two about it
 //   link        (optional) main button: { text: 'Open →', href: 'https://...' }
+//   liveSwitch  (optional) name of an on/off switch in config.js. While it's false the
+//               product shows as "Coming soon" with a disabled button, whatever
+//               status and link say. When it's true, status and link are used.
 //   downloads   (optional) name of the download switches in config.js (see "leafious" there)
 //   patchNotes  (optional) gives it a Patch Notes tab:
 //                 releasesRepo  GitHub repo whose releases are the notes (automatic)
@@ -40,6 +43,17 @@ window.PRODUCTS = [
     summary: 'The TikTok & TikTok LIVE strategy book. Practical, tested playbooks for growing your audience, running better LIVEs and turning viewers into a community.',
     link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md' }
+  },
+  {
+    id: 'gearleaf',
+    name: 'Gearleaf',
+    icon: '🔧',
+    category: 'Business tools',
+    status: 'available',
+    liveSwitch: 'GEARLEAF_LIVE',
+    platforms: ['Windows'],
+    summary: 'Fast, offline-first Windows shop management software built for independent mechanics, featuring instant repair orders, docked Identifix and parts lookup, one-click Google Drive backups, and zero monthly SaaS bloat.',
+    link: { text: 'Get Gearleaf →', href: '/gearleaf/' }
   },
   {
     id: 'leafcast',

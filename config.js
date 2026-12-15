@@ -1,5 +1,11 @@
 // Website switches. Change a value and commit to update the site.
 window.SITE = {
+  // Gearleaf store switch.
+  //   false = "Coming soon": the card button is disabled and the /gearleaf
+  //           store page shows no buy or download buttons.
+  //   true  = live: the card opens the store and people can buy and download.
+  GEARLEAF_LIVE: false,
+
   // Leafious downloads, one switch per platform:
   //   false = invite-only beta (button sends a beta application email)
   //   true  = public (button downloads the newest installer for that platform,
