@@ -8,7 +8,7 @@ const SITE = 'https://4leafsoftware.com/ringside';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const avatar = (h) => `/api/avatar?handle=${encodeURIComponent(h)}`;
+const avatar = (h) => `/api/ringside/avatar?handle=${encodeURIComponent(h)}`;
 const fmtNum = (n) => Number(n || 0).toLocaleString();
 
 const FORMAT_LABEL = { '1v1': '1v1', '2v2': '2v2', bo3: 'Best of 3' };
@@ -477,7 +477,7 @@ function openOnboarding({ handle = '', mode = 'auto' } = {}) {
     prev.innerHTML = `<span class="rs-spinner"></span><span class="rs-hint">Finding @${esc(h)} on TikTok…</span>`;
     try {
       const [info, prof] = await Promise.all([
-        fetch(`/api/avatar?handle=${encodeURIComponent(h)}&format=json`).then((r) => r.json()),
+        fetch(`/api/ringside/avatar?handle=${encodeURIComponent(h)}&format=json`).then((r) => r.json()),
         get('profile', { handle: h }),
       ]);
       exists = prof.exists;

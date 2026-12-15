@@ -1,4 +1,4 @@
-// POST /api/cron-scores      Authorization: Bearer <CRON_SECRET>
+// POST /api/ringside/cron-scores      Authorization: Bearer <CRON_SECRET>
 //
 // The automated score keeper. Nobody needs the page open.
 //
@@ -19,7 +19,7 @@
 
 import {
   json, fail, errorResponse, readJson, requireEnv, timingSafeEqual, supabase, eq,
-} from './_lib/ringside.js';
+} from './_lib.js';
 
 const NO_SHOW_MINUTES = 15;
 const OPEN_EXPIRE_MINUTES = 30;

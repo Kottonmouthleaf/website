@@ -1,12 +1,12 @@
 # Ringside automated score tracking
 #
 # How it runs (no one needs the website open):
-#   * /api/cron-scores "tick" runs every minute from Supabase pg_cron (free),
+#   * /api/ringside/cron-scores "tick" runs every minute from Supabase pg_cron (free),
 #     or every 5 minutes from the schedule below.
 #   * When a battle is due, the tick starts THIS workflow through
 #     workflow_dispatch (needs GH_DISPATCH_TOKEN + GH_REPO in Cloudflare).
 #   * The watcher job holds TikTok LIVE websocket connections for up to
-#     25 minutes, reports scores to /api/cron-scores, then exits.
+#     25 minutes, reports scores to /api/ringside/cron-scores, then exits.
 #
 # Billing note: on a PRIVATE repo every scheduled run bills at least one
 # Actions minute (5-min cron ~ 8,600 min/month, above the 2,000 free).
@@ -48,7 +48,7 @@ jobs:
           BASE_URL: ${{ vars.RINGSIDE_BASE_URL || 'https://4leafsoftware.com' }}
         run: |
           set -euo pipefail
-          resp=$(curl -sS --fail-with-body -X POST "$BASE_URL/api/cron-scores" \
+          resp=$(curl -sS --fail-with-body -X POST "$BASE_URL/api/ringside/cron-scores" \
             -H "Authorization: Bearer $CRON_SECRET" \
             -H "Content-Type: application/json" \
             -d '{"action":"tick","source":"github"}')

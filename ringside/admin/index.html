@@ -30,13 +30,29 @@
       <button class="rs-btn small ghost rs-hidden" id="lockBtn">Lock</button></div>
 
     <form id="loginForm" class="rs-card" style="max-width:420px">
-      <label class="rs-field"><span>Admin password</span>
-        <input class="rs-input" type="password" name="pw" autocomplete="current-password" required></label>
+      <label class="rs-field"><span>Access code</span>
+        <input class="rs-input rs-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RS-XXXX-XXXX-XXXX" required></label>
+      <p class="rs-hint">You only enter it once on this device. It keeps working until it's turned off.</p>
       <p class="rs-error" id="loginErr"></p>
-      <button class="rs-btn primary block">Unlock</button>
+      <button class="rs-btn primary block">Sign in</button>
+      <details style="margin-top:14px;background:none;border:0;padding:0"><summary class="rs-hint">Owner: use master key</summary>
+        <label class="rs-field" style="margin-top:8px"><input class="rs-input" type="password" name="master" autocomplete="off" placeholder="RINGSIDE_ADMIN_PASSWORD"></label>
+      </details>
     </form>
 
     <div id="adminApp" class="rs-hidden">
+      <div id="codesSection" class="rs-hidden">
+        <div class="rs-section-title"><h2>Access Codes</h2></div>
+        <div class="rs-card">
+          <form id="codeForm" class="rs-row">
+            <input class="rs-input" name="label" placeholder="Who is it for? e.g. Mod - Jess" maxlength="60" style="max-width:280px">
+            <button class="rs-btn small primary">Generate code</button>
+          </form>
+          <div id="newCode" class="rs-hidden" style="margin-top:12px"></div>
+          <div id="codeList" style="margin-top:12px;overflow-x:auto"></div>
+        </div>
+      </div>
+
       <div class="rs-section-title"><h2>Pending Agency Applications</h2><button class="rs-btn small" id="reloadBtn">Reload</button></div>
       <div id="pendingList" class="rs-list"></div>
 

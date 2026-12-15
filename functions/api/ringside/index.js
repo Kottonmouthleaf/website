@@ -11,7 +11,7 @@ import {
   json, fail, errorResponse, readJson, normHandle, optHandle, cleanText, cleanUrl,
   hashPin, randomToken, randomCode, sha256, timingSafeEqual,
   supabase, eq, sessionProfile, profileAgency, mapAcceptError, leaguesCompatible,
-} from './_lib/ringside.js';
+} from './_lib.js';
 
 const MAX_PIN_FAILS = 5;
 const PIN_LOCK_MINUTES = 15;
@@ -137,7 +137,7 @@ async function lookupDisplayName(request, handle) {
   // Reuse our own avatar endpoint (and its cache) to get the TikTok nickname.
   try {
     const u = new URL(request.url);
-    const res = await fetch(`${u.origin}/api/avatar?handle=${encodeURIComponent(handle)}&format=json`);
+    const res = await fetch(`${u.origin}/api/ringside/avatar?handle=${encodeURIComponent(handle)}&format=json`);
     if (res.ok) {
       const d = await res.json();
       return cleanText(d.nickname || handle, 60);
@@ -194,7 +194,7 @@ const ACTIONS = {
     try {
       [profile] = await db.insert('rs_profiles', {
         handle, league, display_name: display,
-        avatar_url: `/api/avatar?handle=${encodeURIComponent(handle)}`,
+        avatar_url: `/api/ringside/avatar?handle=${encodeURIComponent(handle)}`,
         pin_hash: hash, pin_salt: salt,
       });
     } catch (e) {

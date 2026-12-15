@@ -1,11 +1,11 @@
 // Ringside LIVE watcher (runs in GitHub Actions, not in the browser).
 //
-// 1. Asks https://4leafsoftware.com/api/cron-scores which matches are due.
+// 1. Asks https://4leafsoftware.com/api/ringside/cron-scores which matches are due.
 // 2. Connects to each match's TikTok LIVE room with tiktok-live-connector
 //    (unofficial, reverse-engineered; signing goes through Euler Stream).
 // 3. Reads linkMicBattle / linkMicArmies events, maps the two anchors to
 //    side A / side B by @handle, and reports live scores, the end of each
-//    battle and the top gifter (MVP) back to /api/cron-scores.
+//    battle and the top gifter (MVP) back to /api/ringside/cron-scores.
 // 4. Exits when nothing is due for a few minutes or the time budget runs out.
 //
 // Env: RINGSIDE_BASE_URL, CRON_SECRET, optional EULER_API_KEY, WATCH_MINUTES.
@@ -26,7 +26,7 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function api(action, payload = {}) {
-  const res = await fetch(`${BASE}/api/cron-scores`, {
+  const res = await fetch(`${BASE}/api/ringside/cron-scores`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${SECRET}` },
     body: JSON.stringify({ action, ...payload }),

@@ -1,5 +1,5 @@
-// GET /api/avatar?handle=someone            -> image bytes (same-origin, canvas-safe)
-// GET /api/avatar?handle=someone&format=json -> { handle, nickname, avatar, found }
+// GET /api/ringside/avatar?handle=someone            -> image bytes (same-origin, canvas-safe)
+// GET /api/ringside/avatar?handle=someone&format=json -> { handle, nickname, avatar, found }
 //
 // Ringside's flyers draw creator photos onto a <canvas>. TikTok's CDN does not
 // send CORS headers, so drawing those images directly taints the canvas and
@@ -10,7 +10,7 @@
 // Best-effort: this reads TikTok's public profile page, which is not an
 // official API and can change or rate-limit without notice.
 
-import { HANDLE_RE, json } from './_lib/ringside.js';
+import { HANDLE_RE, json } from './_lib.js';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -44,7 +44,7 @@ export async function onRequestGet(context) {
         handle,
         found: profile.found,
         nickname: profile.nickname || handle,
-        avatar: `/api/avatar?handle=${encodeURIComponent(handle)}`,
+        avatar: `/api/ringside/avatar?handle=${encodeURIComponent(handle)}`,
       },
       200,
       { 'cache-control': `public, max-age=${PROFILE_TTL}` },

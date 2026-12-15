@@ -1,5 +1,5 @@
 // VS fight flyers drawn with <canvas> in the browser.
-// Creator photos load from the same-origin /api/avatar proxy, so the canvas
+// Creator photos load from the same-origin /api/ringside/avatar proxy, so the canvas
 // stays untainted and toBlob() works on iOS Safari and Android Chrome.
 
 const LEAGUE_COLORS = { A: '#ffc94d', B: '#d6deeb', C: '#8cc4ff', D: '#cfb1ff' };
@@ -173,8 +173,8 @@ export async function drawFlyer(m, kind, fmt) {
   const ctx = canvas.getContext('2d');
 
   const [imgA, imgB] = await Promise.all([
-    loadImage(`/api/avatar?handle=${encodeURIComponent(m.side_a_handle)}`),
-    loadImage(`/api/avatar?handle=${encodeURIComponent(m.side_b_handle)}`),
+    loadImage(`/api/ringside/avatar?handle=${encodeURIComponent(m.side_a_handle)}`),
+    loadImage(`/api/ringside/avatar?handle=${encodeURIComponent(m.side_b_handle)}`),
   ]);
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
 

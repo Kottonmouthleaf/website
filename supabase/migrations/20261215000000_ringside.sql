@@ -171,6 +171,20 @@ create table if not exists public.rs_watcher_lease (
 );
 insert into public.rs_watcher_lease (id) values (1) on conflict do nothing;
 
+-- Ringside admin access codes. Your command center makes them with the
+-- master key (RINGSIDE_ADMIN_PASSWORD). Someone signs in to /ringside/admin
+-- with a code once and stays signed in until the code is turned off or removed.
+create table if not exists public.rs_admin_codes (
+  id            uuid primary key default gen_random_uuid(),
+  label         text not null default '',
+  code_hash     text not null unique,      -- sha-256, the code itself is never stored
+  code_hint     text not null default '',  -- last 4 characters, to tell codes apart
+  active        boolean not null default true,
+  created_at    timestamptz not null default now(),
+  last_used_at  timestamptz,
+  disabled_at   timestamptz
+);
+
 -- Simple audit log for admin actions
 create table if not exists public.rs_admin_log (
   id         bigint generated always as identity primary key,
@@ -344,6 +358,7 @@ alter table public.rs_matches         enable row level security;
 alter table public.rs_match_rounds    enable row level security;
 alter table public.rs_watcher_lease   enable row level security;
 alter table public.rs_admin_log       enable row level security;
+alter table public.rs_admin_codes     enable row level security;
 
 -- Public (anon) read policies. No anon INSERT/UPDATE/DELETE policies exist,
 -- so all writes must go through the service role in Pages Functions.
@@ -365,7 +380,7 @@ create policy rs_matches_read on public.rs_matches for select to anon, authentic
 drop policy if exists rs_rounds_read on public.rs_match_rounds;
 create policy rs_rounds_read on public.rs_match_rounds for select to anon, authenticated using (true);
 
--- rs_sessions, rs_watcher_lease, rs_admin_log: no policies => no anon access at all.
+-- rs_sessions, rs_watcher_lease, rs_admin_log, rs_admin_codes: no policies => no anon access at all.
 
 -- Column-level grants: hide PIN hashes and join codes from anon even though
 -- the row policies above allow the row.
@@ -382,7 +397,7 @@ revoke all on public.rs_agency_members, public.rs_matches, public.rs_match_round
 grant select on public.rs_agency_members, public.rs_matches, public.rs_match_rounds
   to anon, authenticated;
 
-revoke all on public.rs_sessions, public.rs_watcher_lease, public.rs_admin_log
+revoke all on public.rs_sessions, public.rs_watcher_lease, public.rs_admin_log, public.rs_admin_codes
   from anon, authenticated;
 
 grant select on public.rs_match_sides, public.rs_solo_leaderboard, public.rs_agency_standings
@@ -393,7 +408,7 @@ grant select on public.rs_match_sides, public.rs_solo_leaderboard, public.rs_age
 -- ---------------------------------------------------------------------
 -- GitHub's scheduled workflows run at most every 5 minutes, can be
 -- delayed, and on a private repo every run bills at least 1 Actions
--- minute. Supabase pg_cron + pg_net can call /api/cron-scores every
+-- minute. Supabase pg_cron + pg_net can call /api/ringside/cron-scores every
 -- minute for free; that endpoint then starts the GitHub watcher only
 -- when a battle is actually due. See RINGSIDE_SETUP.md.
 --
@@ -407,7 +422,7 @@ grant select on public.rs_match_sides, public.rs_solo_leaderboard, public.rs_age
 --   '* * * * *',
 --   $$
 --   select net.http_post(
---     url     := 'https://4leafsoftware.com/api/cron-scores',
+--     url     := 'https://4leafsoftware.com/api/ringside/cron-scores',
 --     headers := jsonb_build_object(
 --                  'Content-Type', 'application/json',
 --                  'Authorization', 'Bearer ' || (select decrypted_secret

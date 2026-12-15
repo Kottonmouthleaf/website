@@ -1,40 +1,77 @@
-// POST /api/admin   { action: "...", ... }
-// Header: X-Admin-Password: <ADMIN_PASSWORD>
+// POST /api/ringside/admin   { action: "...", ... }
 //
-// Private admin API for /ringside/admin: agency approvals, score overrides,
-// dispute settlement, no-show flags, PIN resets.
+// Ringside's own admin API. It has nothing to do with the store's admin or
+// its ADMIN_PASSWORD.
+//
+// Two ways in:
+//   X-Ringside-Admin-Key:  <RINGSIDE_ADMIN_PASSWORD>   master key, for your command center
+//   X-Ringside-Admin-Code: <access code>               a code the command center generated
+//
+// A code keeps working (and the person stays signed in) until the master
+// turns it off or removes it. Only the master key can manage codes.
 
 import {
   LEAGUES, json, fail, errorResponse, readJson, normHandle, cleanText,
-  hashPin, randomCode, timingSafeEqual, supabase, eq, requireEnv,
-} from './_lib/ringside.js';
+  hashPin, randomCode, sha256, timingSafeEqual, supabase, eq,
+} from './_lib.js';
+
+const MASTER_ONLY = new Set(['create_code', 'list_codes', 'set_code_active', 'delete_code']);
 
 export async function onRequestPost({ request, env }) {
   try {
-    // Uses the site's ADMIN_PASSWORD. Set RINGSIDE_ADMIN_PASSWORD to give Ringside its own.
-    const expected = env.RINGSIDE_ADMIN_PASSWORD || env.ADMIN_PASSWORD;
-    if (!expected) requireEnv(env, 'ADMIN_PASSWORD');
-    const given = request.headers.get('x-admin-password') || '';
-    if (!given || !timingSafeEqual(given, expected)) {
-      await new Promise((r) => setTimeout(r, 800)); // slow down guessing
-      fail(401, 'BAD_PASSWORD', 'Wrong admin password.');
+    if (!env.RINGSIDE_ADMIN_PASSWORD) {
+      fail(500, 'MISSING_ENV', 'Set RINGSIDE_ADMIN_PASSWORD in Cloudflare to turn on the Ringside admin.');
     }
+    const db = supabase(env, { service: true });
+    const who = await authenticate(request, env, db);
     const body = await readJson(request);
     const handler = ACTIONS[body.action];
     if (!handler) fail(400, 'BAD_ACTION', 'Unknown admin action.');
-    const db = supabase(env, { service: true });
-    const result = await handler({ body, db });
-    if (body.action !== 'overview' && body.action !== 'login') {
+    if (MASTER_ONLY.has(body.action) && who.kind !== 'master') {
+      fail(403, 'MASTER_ONLY', 'Only the master key can manage access codes.');
+    }
+    const result = await handler({ body, db, who });
+    if (!['overview', 'login', 'list_codes'].includes(body.action)) {
       await db.insert('rs_admin_log', {
         action: body.action,
         target: String(body.id || body.match_id || body.handle || ''),
-        detail: redact(body),
+        detail: { ...redact(body), by: who.label },
       }, { returning: false }).catch(() => {});
     }
     return json({ ok: true, ...result });
   } catch (err) {
     return errorResponse(err);
   }
+}
+
+async function slow() {
+  await new Promise((r) => setTimeout(r, 800)); // slow down guessing
+}
+
+async function authenticate(request, env, db) {
+  const key = request.headers.get('x-ringside-admin-key') || '';
+  if (key) {
+    if (timingSafeEqual(key, env.RINGSIDE_ADMIN_PASSWORD)) return { kind: 'master', label: 'master' };
+    await slow();
+    fail(401, 'BAD_PASSWORD', 'Wrong master key.');
+  }
+  const code = normCode(request.headers.get('x-ringside-admin-code'));
+  if (code) {
+    const [row] = await db.select('rs_admin_codes', `code_hash=${eq(await sha256(code))}&select=id,label,active,last_used_at`);
+    if (row && row.active) {
+      if (!row.last_used_at || Date.now() - Date.parse(row.last_used_at) > 3600_000) {
+        await db.update('rs_admin_codes', `id=${eq(row.id)}`, { last_used_at: new Date().toISOString() });
+      }
+      return { kind: 'code', label: row.label || `code ${row.id.slice(0, 8)}`, codeId: row.id };
+    }
+    await slow();
+    fail(401, row ? 'CODE_OFF' : 'BAD_CODE', row ? 'This access code has been turned off.' : 'That access code is not valid.');
+  }
+  fail(401, 'BAD_CODE', 'Enter your Ringside access code.');
+}
+
+function normCode(raw) {
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
 function redact(body) {
@@ -54,8 +91,42 @@ function int(v, name) {
 }
 
 const ACTIONS = {
-  async login() {
-    return { message: 'ok' };
+  async login({ who }) {
+    return { role: who.kind, label: who.label };
+  },
+
+  // ---------------------------------------------------------- access codes (master key only)
+  async create_code({ body, db }) {
+    const raw = randomCode(12);
+    const code = `RS-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
+    const [row] = await db.insert('rs_admin_codes', {
+      label: cleanText(body.label, 60),
+      code_hash: await sha256(normCode(code)),
+      code_hint: raw.slice(-4),
+    });
+    // The full code is only ever shown here. Only its hash is stored.
+    return { code, id: row.id, label: row.label, created_at: row.created_at };
+  },
+
+  async list_codes({ db }) {
+    const codes = await db.select('rs_admin_codes',
+      'select=id,label,code_hint,active,created_at,last_used_at,disabled_at&order=created_at.desc');
+    return { codes };
+  },
+
+  async set_code_active({ body, db }) {
+    const active = !!body.active;
+    const [row] = await db.update('rs_admin_codes', `id=${eq(id(body.id))}`, {
+      active, disabled_at: active ? null : new Date().toISOString(),
+    });
+    if (!row) fail(404, 'NOT_FOUND', 'Code not found.');
+    return { code: { id: row.id, label: row.label, active: row.active } };
+  },
+
+  async delete_code({ body, db }) {
+    const rows = await db.remove('rs_admin_codes', `id=${eq(id(body.id))}`);
+    if (!rows.length) fail(404, 'NOT_FOUND', 'Code not found.');
+    return {};
   },
 
   async overview({ body, db }) {
