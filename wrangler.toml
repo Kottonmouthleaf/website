@@ -1,0 +1,27 @@
+# Cloudflare Pages settings for 4leafsoftware.com.
+# The site is plain files; /api/* runs the store server (functions/ -> worker/src).
+name = "4leafsoftware"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-01"
+
+[vars]
+PAYPAL_ENV = "live"              # "sandbox" to test with fake money
+TAX_TIMEZONE = "America/Chicago" # which clock decides the tax year
+
+# Store database: licenses, PCs, sales ledger, releases.
+[[d1_databases]]
+binding = "DB"
+database_name = "fourleaf-store"
+database_id = "dc36f52c-9b05-492c-a7a9-25709eb4dd52"
+
+# The PayPal Business keys already saved for Leafious ("paypal:live"). Read only.
+[[kv_namespaces]]
+binding = "LEAFIOUS"
+id = "e4c5223f0b294ffab433317ffbbd9488"
+
+# Private installer files. Turn on after R2 is enabled in Cloudflare (remove the # marks):
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "fourleaf-downloads"
+
+# Owner password is a secret set in Cloudflare, never here: ADMIN_PASSWORD

@@ -1,5 +1,5 @@
 // 4Leaf store API: PayPal checkout, license keys, downloads and the sales ledger.
-// Runs on Cloudflare Workers at 4leafsoftware.com/api/*. Pages live on GitHub Pages.
+// Runs at 4leafsoftware.com/api/* as a Cloudflare Pages Function (see /functions/api).
 import { PRODUCTS } from './products.js';
 import { SCHEMA } from './schema.js';
 
@@ -100,7 +100,8 @@ async function isLive(env, id) {
   if (env.FORCE_LIVE && env.FORCE_LIVE.split(',').includes(id)) return true;
   if (Date.now() - liveCache.at > 60000) {
     try {
-      const r = await fetch(SITE + '/config.js?t=' + Date.now(), { cf: { cacheTtl: 0 } });
+      const u = SITE + '/config.js?t=' + Date.now();
+      const r = env.ASSETS ? await env.ASSETS.fetch(new Request(u)) : await fetch(u, { cf: { cacheTtl: 0 } });
       if (r.ok) liveCache = { at: Date.now(), text: await r.text() };
     } catch { /* keep old value */ }
   }

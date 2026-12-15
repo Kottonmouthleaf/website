@@ -2,3 +2,5 @@
 exclude:
   - worker
   - README.md
+  - functions
+  - wrangler.toml
