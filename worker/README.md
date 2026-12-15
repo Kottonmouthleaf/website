@@ -6,7 +6,7 @@ Runs at `4leafsoftware.com/api/*` as a Cloudflare Pages Function (`/functions/ap
 - **Prices, activations per PC, new products:** `src/products.js`.
 - **PayPal:** reuses the PayPal Business keys saved for Leafious (KV `paypal:live`). PayPal plans and the webhook are created by the "Connect PayPal payment alerts" button on `/admin/`.
 - **Database:** D1 `fourleaf-store`, tables in `schema.sql`. Money is stored in cents.
-- **Installers:** R2 bucket `fourleaf-downloads`, uploaded from `/admin/`.
+- **Program files:** private R2 bucket `fourleaf-downloads`, uploaded from `/admin/`.
 - **Owner password:** secret `ADMIN_PASSWORD` on the Cloudflare Pages project `4leafsoftware`.
 
 ## API for programs
