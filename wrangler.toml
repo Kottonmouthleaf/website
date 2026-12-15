@@ -19,9 +19,9 @@ database_id = "dc36f52c-9b05-492c-a7a9-25709eb4dd52"
 binding = "LEAFIOUS"
 id = "e4c5223f0b294ffab433317ffbbd9488"
 
-# Private installer files. Turn on after R2 is enabled in Cloudflare (remove the # marks):
-# [[r2_buckets]]
-# binding = "FILES"
-# bucket_name = "fourleaf-downloads"
+# Private program files (Gearleaf.exe). Only paid buyers get a download link.
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "fourleaf-downloads"
 
 # Owner password is a secret set in Cloudflare, never here: ADMIN_PASSWORD
