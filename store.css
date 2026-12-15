@@ -65,3 +65,30 @@ table.data tr.total td { font-weight: 700; color: var(--text); border-top: 2px s
   .print-only { display: block !important; }
 }
 .print-only { display: none; }
+
+/* Terms and Privacy pages */
+.legal { line-height: 1.7; }
+.legal .updated { font-family: var(--mono); font-size: .78rem; color: var(--dim); margin: -8px 0 28px; }
+.legal h2 { font-size: 1.3rem; font-weight: 700; margin: 40px 0 10px; scroll-margin-top: 90px; }
+.legal h3 { font-size: 1.02rem; font-weight: 700; margin: 20px 0 6px; }
+.legal p, .legal li { color: var(--muted); }
+.legal p + p { margin-top: 10px; }
+.legal ul { margin: 8px 0 0 20px; display: flex; flex-direction: column; gap: 6px; }
+.legal strong { color: var(--text); }
+.legal a { color: var(--neon); }
+.callout { padding: 22px 24px; border: 1px solid rgba(57,255,136,.35); border-left: 4px solid var(--neon); border-radius: var(--radius); background: rgba(57,255,136,.06); }
+.callout h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.callout p { color: var(--text); }
+.toc { margin: 24px 0 8px; padding: 18px 22px; border: 1px solid var(--border); border-radius: var(--radius); background: rgba(10,28,17,.5); }
+.toc b { font-family: var(--mono); font-size: .72rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+.toc ol { margin: 10px 0 0 20px; columns: 2 220px; column-gap: 32px; font-size: .92rem; }
+.toc li { color: var(--muted); padding: 2px 0; }
+.toc a { color: var(--muted); }
+.toc a:hover { color: var(--neon); }
+
+/* "I agree to the Terms" checkbox before checkout */
+.agree { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; color: var(--muted); cursor: pointer; }
+.agree input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--neon); flex: none; cursor: pointer; }
+.agree a { color: var(--neon); }
+.footer-copy .legal-links a { color: var(--muted); margin-left: 16px; }
+.footer-copy .legal-links a:hover { color: var(--neon); }

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=3" />
-  <link rel="stylesheet" href="/store.css?v=1" />
+  <link rel="stylesheet" href="/store.css?v=2" />
 </head>
 <body>
   <div class="grid-bg" aria-hidden="true"></div>
@@ -106,6 +106,7 @@
           </div>
           <label class="field">State<select id="f-state" required><option value="">Choose your state</option></select></label>
           <p class="muted small">Your license key and download link appear right after payment. Use this email to sign in to your account later.</p>
+          <label class="agree"><input type="checkbox" id="f-agree" /><span>I have read and agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
           <div id="checkout-msg" class="notice err" hidden></div>
           <div id="paypal-buttons" style="max-width:420px"></div>
         </form>
@@ -158,7 +159,7 @@
 
     const msg = t => { $('checkout-msg').textContent = t; $('checkout-msg').hidden = !t; };
     const fields = () => ({ product_id: PRODUCT, name: $('f-name').value.trim(), email: $('f-email').value.trim(), state: $('f-state').value });
-    const valid = () => { const f = fields(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) && f.state; };
+    const valid = () => { const f = fields(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) && f.state && $('f-agree').checked; };
 
     try {
       const paypal = await loadPayPal(cfg.paypal_client_id, { intent: 'capture' });
@@ -166,10 +167,15 @@
         style: { layout: 'vertical', shape: 'rect', label: 'pay' },
         onInit(data, actions) {
           const set = () => valid() ? actions.enable() : actions.disable();
-          set(); ['f-email', 'f-state'].forEach(id => $(id).addEventListener('input', set)); $('f-state').addEventListener('change', set);
+          set(); ['f-email', 'f-state'].forEach(id => $(id).addEventListener('input', set)); ['f-state', 'f-agree'].forEach(id => $(id).addEventListener('change', set));
         },
-        onClick() { if (!valid()) msg('Enter your email and choose your state first.'); else msg(''); },
-        async createOrder() { msg(''); return (await api('/checkout/create-order', { body: fields() })).id; },
+        onClick() {
+          const f = fields();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) || !f.state) msg('Enter your email and choose your state first.');
+          else if (!$('f-agree').checked) msg('Please check the box to agree to the Terms of Service and Privacy Policy.');
+          else msg('');
+        },
+        async createOrder() { if (!valid()) throw new Error('Agree to the terms first.'); msg(''); return (await api('/checkout/create-order', { body: fields() })).id; },
         async onApprove(data, actions) {
           try {
             const r = await api('/checkout/capture', { body: { order_id: data.orderID } });
@@ -190,7 +196,7 @@
   </script>
 
   <footer class="footer">
-    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span><a href="/account/" class="muted">My account</a></span></div>
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
   </footer>
 </body>
 </html>

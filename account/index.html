@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=3" />
-  <link rel="stylesheet" href="/store.css?v=1" />
+  <link rel="stylesheet" href="/store.css?v=2" />
 </head>
 <body>
   <div class="grid-bg" aria-hidden="true"></div>
@@ -81,7 +81,8 @@
       if (subActive) sub = '<p>Active. Updates included through <b>' + esc(date(l.updates_until)) + '</b>, then it renews.</p><div class="row"><button class="btn btn-ghost btn-sm" data-cancel="' + esc(l.license_key) + '" type="button">Cancel updates plan</button><a class="small-link" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener">Manage in PayPal</a></div>';
       else sub = (l.subscription_id ? '<p class="muted">Not active. Updates were included through ' + esc(date(l.updates_until)) + '.</p>' : '<p class="muted">Get every new version and priority support for $' + esc(l.updates_price) + ' a ' + per + '. Cancel anytime and keep what you have.</p>') +
         (l.newer_versions ? '<p class="notice warn">' + l.newer_versions + ' newer version' + (l.newer_versions > 1 ? 's are' : ' is') + ' available with the updates plan.</p>' : '') +
-        (l.status === 'active' ? '<div class="sub-btn" data-sub="' + esc(l.license_key) + '" style="max-width:360px"></div>' : '');
+        (l.status === 'active' ? '<label class="agree"><input type="checkbox" data-agree="' + esc(l.license_key) + '" /><span>I have read and agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>' +
+          '<div class="sub-btn" data-sub="' + esc(l.license_key) + '" style="max-width:360px"></div>' : '');
       return '<div class="panel"><div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">' + esc(l.product_id) + '</span><span class="badge ' + (l.status === 'active' ? 'badge-available' : 'badge-soon') + '">' + esc(STATUS[l.status] || l.status) + '</span></div>' +
         '<div class="panel-body"><h2>' + esc(l.product_name) + '</h2><div class="key-box">' + esc(l.license_key) + '</div><p class="muted small">Bought ' + esc(date(l.purchased_at)) + '. Works on ' + l.max_activations + ' PCs at a time.</p>' +
         '<h3>Downloads</h3>' + dl + '<h3>Activated PCs</h3>' + acts + '<h3>Updates &amp; Priority Support</h3>' + sub + '</div></div>';
@@ -103,8 +104,12 @@
         const paypal = await loadPayPal(cfg.paypal_client_id, { vault: 'true', intent: 'subscription' });
         slots.forEach(el => {
           const key = el.dataset.sub;
+          const agree = el.previousElementSibling && el.previousElementSibling.querySelector('[data-agree]');
+          const agreed = () => !agree || agree.checked;
           paypal.Buttons({ style: { label: 'subscribe', shape: 'rect' },
-            createSubscription: async () => (await api('/subscription/create', { body: { license_key: key, account_token: token } })).id,
+            onInit: (d, actions) => { const set = () => agreed() ? actions.enable() : actions.disable(); set(); if (agree) agree.addEventListener('change', set); },
+            onClick: () => { if (!agreed()) { $('acct-msg').textContent = 'Please check the box to agree to the Terms of Service and Privacy Policy.'; $('acct-msg').hidden = false; } else $('acct-msg').hidden = true; },
+            createSubscription: async () => { if (!agreed()) throw new Error('Agree to the terms first.'); return (await api('/subscription/create', { body: { license_key: key, account_token: token } })).id; },
             onApprove: async d => { await api('/subscription/confirm', { body: { license_key: key, account_token: token, subscription_id: d.subscriptionID } }); load(); },
             onError: () => { $('acct-msg').textContent = 'PayPal ran into a problem. Please try again.'; $('acct-msg').hidden = false; }
           }).render(el);
@@ -127,7 +132,7 @@
   </script>
 
   <footer class="footer">
-    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span><a href="/account/" class="muted">My account</a></span></div>
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
   </footer>
 </body>
 </html>
