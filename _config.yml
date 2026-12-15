@@ -1,0 +1,4 @@
+# GitHub Pages settings. The store server code is deployed to Cloudflare, not served as a page.
+exclude:
+  - worker
+  - README.md

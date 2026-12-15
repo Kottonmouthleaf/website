@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gearleaf: Shop management software for independent mechanics | 4Leaf</title>
+  <meta name="description" content="Fast, offline-first Windows shop management software for independent mechanics. Instant repair orders, docked Identifix and parts lookup, one-click Google Drive backups, no monthly fees." />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/store.css?v=1" />
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/#products">Products</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/#about">About</a>
+    </nav>
+  </header>
+  <main class="page">
+    <section class="product-hero">
+      <div>
+        <div class="app-icon" aria-hidden="true">🔧</div>
+        <p class="kicker">Gearleaf for Windows</p>
+        <h1>Shop management for <span class="accent">independent mechanics</span>.</h1>
+        <p class="lead">Fast, offline-first Windows software for running your shop. Write repair orders in seconds, keep Identifix and parts lookup docked right beside your work, back everything up to Google Drive in one click, and never pay a monthly SaaS bill.</p>
+        <div class="row">
+          <a class="btn btn-primary btn-lg" href="#buy" id="hero-buy" hidden>Buy Gearleaf →</a>
+          <button class="btn btn-disabled btn-lg" type="button" id="hero-soon" disabled>Coming soon</button>
+          <span class="tag" id="hero-tag">// In development</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">gearleaf.exe</span><span class="badge badge-soon" id="win-badge">Coming soon</span></div>
+        <div class="panel-body">
+          <ul class="checklist">
+            <li>Works without internet. Your data stays on your PC.</li>
+            <li>Instant repair orders and customer history</li>
+            <li>Identifix and parts lookup docked beside your work</li>
+            <li>One-click Google Drive backups</li>
+            <li>Pay once. No monthly subscription required.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-left:0;padding-right:0">
+      <p class="eyebrow">Features</p>
+      <h2 class="section-title">Everything the front counter needs</h2>
+      <div class="grid-3">
+        <div class="feature"><b>Instant repair orders</b><span>Start a repair order, add labor and parts, and print or save it without waiting on a web page.</span></div>
+        <div class="feature"><b>Docked Identifix &amp; parts lookup</b><span>Keep your diagnostic and parts sites open inside Gearleaf, right next to the job you're working.</span></div>
+        <div class="feature"><b>Offline-first</b><span>Gearleaf runs on your shop PC. Slow or dead internet never stops you from writing a ticket.</span></div>
+        <div class="feature"><b>One-click Google Drive backups</b><span>Back up your whole shop to your own Google Drive with a single click.</span></div>
+        <div class="feature"><b>Zero SaaS bloat</b><span>No per-user fees and no monthly bill. Buy it once and it's yours.</span></div>
+        <div class="feature"><b>Built for independents</b><span>Made for small, independent shops, not dealer groups.</span></div>
+      </div>
+    </section>
+
+    <section id="buy" class="section" style="padding-left:0;padding-right:0">
+      <p class="eyebrow">Pricing</p>
+      <h2 class="section-title">Buy once. Keep it forever.</h2>
+      <div class="grid-2" id="pricing" hidden>
+        <div class="panel"><div class="panel-body">
+          <span class="tag">Lifetime license</span>
+          <div class="price"><span class="js-life">$149</span> <small>one time</small></div>
+          <ul class="checklist">
+            <li>The current version of Gearleaf for Windows, yours to keep</li>
+            <li>Runs on <span class="js-acts">2</span> shop PCs</li>
+            <li>Keeps working forever, even offline</li>
+          </ul>
+        </div></div>
+        <div class="panel"><div class="panel-body">
+          <span class="tag">Optional add-on</span>
+          <div class="price"><span class="js-upd">$49</span> <small class="js-int">per year</small></div>
+          <h3>Updates &amp; Priority Support</h3>
+          <ul class="checklist">
+            <li>Every new version of Gearleaf while it's active</li>
+            <li>Priority help from the developer</li>
+            <li>Cancel anytime. You keep the newest version you got.</li>
+          </ul>
+          <p class="muted small">Add it after you buy, from your account page.</p>
+        </div></div>
+      </div>
+
+      <div class="panel" style="margin-top:24px" id="checkout">
+        <div class="panel-body" id="checkout-soon">
+          <h2>Coming soon</h2>
+          <p class="muted">Gearleaf isn't on sale yet. Pricing and downloads will appear here at launch.</p>
+          <button class="btn btn-disabled" type="button" disabled>Coming soon</button>
+        </div>
+        <form class="panel-body" id="checkout-form" hidden novalidate>
+          <h2>Get your Gearleaf license</h2>
+          <div class="grid-2">
+            <label class="field">Your name (optional)<input id="f-name" autocomplete="name" maxlength="100" /></label>
+            <label class="field">Email for your license<input id="f-email" type="email" autocomplete="email" required maxlength="200" /></label>
+          </div>
+          <label class="field">State<select id="f-state" required><option value="">Choose your state</option></select></label>
+          <p class="muted small">Your license key and download link appear right after payment. Use this email to sign in to your account later.</p>
+          <div id="checkout-msg" class="notice err" hidden></div>
+          <div id="paypal-buttons" style="max-width:420px"></div>
+        </form>
+        <div class="panel-body" id="checkout-done" hidden>
+          <h2>Thank you! Here's your license key</h2>
+          <div class="key-box" id="done-key"></div>
+          <p class="muted">We also saved it to your account. Sign in anytime at <a class="accent" href="/account/">4leafsoftware.com/account</a> with <b id="done-email"></b> and this key.</p>
+          <div class="notice warn" id="done-pending" hidden>PayPal is still clearing your payment. Your download unlocks as soon as it finishes, usually within minutes.</div>
+          <div class="row"><a class="btn btn-primary" id="done-account" href="/account/">Download Gearleaf →</a></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq" style="padding-left:0;padding-right:0">
+      <p class="eyebrow">FAQ</p>
+      <h2 class="section-title">Questions</h2>
+      <details><summary>Is it really a one-time payment?</summary><p>Yes. The lifetime license is yours to keep and keeps working forever. The yearly Updates &amp; Priority Support plan is optional.</p></details>
+      <details><summary>What happens if I cancel Updates &amp; Priority Support?</summary><p>Gearleaf keeps working. You keep every version you got while the plan was active, and you can still download them from your account.</p></details>
+      <details><summary>I got a new shop PC. How do I move my license?</summary><p>Sign in to <a class="accent" href="/account/">your account</a>, remove the old PC, then sign in to Gearleaf on the new one.</p></details>
+      <details><summary>Does it need the internet?</summary><p>Only to activate your license and to back up to Google Drive. Everything else works offline.</p></details>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/store.js?v=1"></script>
+  <script>
+  (async function () {
+    const { api, esc, STATES, loadPayPal } = STORE;
+    const PRODUCT = 'gearleaf';
+    const LIVE = !!(window.SITE && window.SITE.GEARLEAF_LIVE);
+    const $ = id => document.getElementById(id);
+    $('f-state').insertAdjacentHTML('beforeend', STATES.map(s => '<option>' + esc(s) + '</option>').join(''));
+
+    let cfg = null;
+    try { cfg = await api('/store/config'); } catch (e) { }
+    const p = cfg && cfg.products && cfg.products[PRODUCT];
+    if (p) {
+      const money = v => '$' + (Number(v) % 1 ? Number(v).toFixed(2) : Number(v));
+      document.querySelectorAll('.js-life').forEach(e => e.textContent = money(p.lifetime_price));
+      document.querySelectorAll('.js-upd').forEach(e => e.textContent = money(p.updates_price));
+      document.querySelectorAll('.js-int').forEach(e => e.textContent = p.updates_interval === 'MONTH' ? 'per month' : 'per year');
+      document.querySelectorAll('.js-acts').forEach(e => e.textContent = p.max_activations);
+    }
+    // Both the website switch and the store server must say "live".
+    if (!LIVE || !p || !p.live || !cfg.paypal_client_id) return;
+
+    $('pricing').hidden = false;
+    $('hero-buy').hidden = false; $('hero-soon').hidden = true; $('hero-tag').hidden = true;
+    $('win-badge').textContent = 'Available'; $('win-badge').className = 'badge badge-available';
+    $('checkout-soon').hidden = true; $('checkout-form').hidden = false;
+
+    const msg = t => { $('checkout-msg').textContent = t; $('checkout-msg').hidden = !t; };
+    const fields = () => ({ product_id: PRODUCT, name: $('f-name').value.trim(), email: $('f-email').value.trim(), state: $('f-state').value });
+    const valid = () => { const f = fields(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) && f.state; };
+
+    try {
+      const paypal = await loadPayPal(cfg.paypal_client_id, { intent: 'capture' });
+      paypal.Buttons({
+        style: { layout: 'vertical', shape: 'rect', label: 'pay' },
+        onInit(data, actions) {
+          const set = () => valid() ? actions.enable() : actions.disable();
+          set(); ['f-email', 'f-state'].forEach(id => $(id).addEventListener('input', set)); $('f-state').addEventListener('change', set);
+        },
+        onClick() { if (!valid()) msg('Enter your email and choose your state first.'); else msg(''); },
+        async createOrder() { msg(''); return (await api('/checkout/create-order', { body: fields() })).id; },
+        async onApprove(data, actions) {
+          try {
+            const r = await api('/checkout/capture', { body: { order_id: data.orderID } });
+            sessionStorage.setItem('acct', r.account_token);
+            $('done-key').textContent = r.license_key; $('done-email').textContent = r.email;
+            $('done-pending').hidden = r.status !== 'pending';
+            $('checkout-form').hidden = true; $('checkout-done').hidden = false;
+            $('checkout').scrollIntoView({ behavior: 'smooth' });
+          } catch (e) {
+            if (e.data && e.data.restart) return actions.restart();
+            msg(e.message + ' If money left your account, email us and we will sort it out right away.');
+          }
+        },
+        onError() { msg('PayPal ran into a problem. Please try again.'); }
+      }).render('#paypal-buttons');
+    } catch (e) { msg(e.message); }
+  })();
+  </script>
+
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span><a href="/account/" class="muted">My account</a></span></div>
+  </footer>
+</body>
+</html>

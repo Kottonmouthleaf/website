@@ -1,0 +1,16 @@
+# 4Leaf store server (Cloudflare Worker)
+
+Runs at `4leafsoftware.com/api/*`. The pages (`/gearleaf/`, `/account/`, `/admin/`, `/admin/taxes/`) are on GitHub Pages and call it.
+
+- **Selling switch:** `GEARLEAF_LIVE` in `/config.js`. The server reads the same switch, so nobody can buy while it's `false`.
+- **Prices, activations per PC, new products:** `src/products.js`.
+- **PayPal:** reuses the PayPal Business keys saved for Leafious (KV `paypal:live`). PayPal plans and the webhook are created by the "Connect PayPal payment alerts" button on `/admin/`.
+- **Database:** D1 `4leaf-store`, tables in `schema.sql`. Money is stored in cents.
+- **Installers:** R2 bucket `4leaf-downloads`, uploaded from `/admin/`.
+- **Owner password:** Worker secret `ADMIN_PASSWORD`.
+
+## API for programs
+
+`POST /api/license/verify` with JSON `{ product_id, license_key, machine_id, machine_name, app_version }`.
+Returns `{ valid, reason?, updates_until, latest_version, latest_allowed, payload, signature }`.
+`signature` is Ed25519 over `payload`; the public key is at `GET /api/license/public-key`, so a program can keep the signed answer and trust it offline.
