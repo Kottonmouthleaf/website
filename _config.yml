@@ -4,3 +4,5 @@ exclude:
   - README.md
   - functions
   - wrangler.toml
+  - scripts
+  - supabase

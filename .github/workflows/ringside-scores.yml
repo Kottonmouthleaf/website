@@ -1,0 +1,83 @@
+# Ringside automated score tracking
+#
+# How it runs (no one needs the website open):
+#   * /api/ringside/cron-scores "tick" runs every minute from Supabase pg_cron (free),
+#     or every 5 minutes from the schedule below.
+#   * When a battle is due, the tick starts THIS workflow through
+#     workflow_dispatch (needs GH_DISPATCH_TOKEN + GH_REPO in Cloudflare).
+#   * The watcher job holds TikTok LIVE websocket connections for up to
+#     25 minutes, reports scores to /api/ringside/cron-scores, then exits.
+#
+# Billing note: on a PRIVATE repo every scheduled run bills at least one
+# Actions minute (5-min cron ~ 8,600 min/month, above the 2,000 free).
+# For a private repo keep the schedule commented out and use the Supabase
+# pg_cron clock (see RINGSIDE_SETUP.md). Public repos: schedule is free.
+
+name: Ringside scores
+
+on:
+  workflow_dispatch:
+    inputs:
+      watch_minutes:
+        description: "How long the watcher may run (minutes)"
+        required: false
+        default: "25"
+  # Uncomment if this repo is public, or if you are not using Supabase pg_cron.
+  # GitHub runs schedules at most every 5 minutes and may delay them.
+  # schedule:
+  #   - cron: "*/5 * * * *"
+
+concurrency:
+  group: ringside-scores
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    # Cheap housekeeping call: expire challenges, flag no-shows, list due battles.
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      due: ${{ steps.tick.outputs.due }}
+    steps:
+      - id: tick
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BASE_URL: ${{ vars.RINGSIDE_BASE_URL || 'https://4leafsoftware.com' }}
+        run: |
+          set -euo pipefail
+          resp=$(curl -sS --fail-with-body -X POST "$BASE_URL/api/ringside/cron-scores" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{"action":"tick","source":"github"}')
+          echo "$resp" | jq '{log, due, dispatched}'
+          echo "due=$(echo "$resp" | jq -r '.due // 0')" >> "$GITHUB_OUTPUT"
+
+  watch:
+    needs: tick
+    # Run when a battle is due. A dispatch from the tick always runs.
+    if: github.event_name == 'workflow_dispatch' || needs.tick.outputs.due != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: scripts/ringside-watcher
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ringside-watcher
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/ringside-watcher/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Listen to TikTok LIVE battles
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          EULER_API_KEY: ${{ secrets.EULER_API_KEY }}
+          RINGSIDE_BASE_URL: ${{ vars.RINGSIDE_BASE_URL || 'https://4leafsoftware.com' }}
+          WATCH_MINUTES: ${{ github.event.inputs.watch_minutes || (github.event_name == 'schedule' && '4') || '25' }}
+        run: node watch.mjs

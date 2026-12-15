@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05110a">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Ringside Admin · 4Leaf Software</title>
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <link rel="stylesheet" href="/ringside/ringside.css?v=1">
+</head>
+<body class="rs rs-admin">
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()">
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/ringside/">Back to Ringside</a>
+    </nav>
+  </header>
+
+  <main class="rs-main">
+    <div class="rs-hero"><div><h1>Ring<span>side</span> Admin</h1><p>Approvals, overrides and disputes</p></div>
+      <button class="rs-btn small ghost rs-hidden" id="lockBtn">Lock</button></div>
+
+    <form id="loginForm" class="rs-card" style="max-width:420px">
+      <label class="rs-field"><span>Access code</span>
+        <input class="rs-input rs-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RS-XXXX-XXXX-XXXX" required></label>
+      <p class="rs-hint">You only enter it once on this device. It keeps working until it's turned off.</p>
+      <p class="rs-error" id="loginErr"></p>
+      <button class="rs-btn primary block">Sign in</button>
+      <details style="margin-top:14px;background:none;border:0;padding:0"><summary class="rs-hint">Owner: use master key</summary>
+        <label class="rs-field" style="margin-top:8px"><input class="rs-input" type="password" name="master" autocomplete="off" placeholder="RINGSIDE_ADMIN_PASSWORD"></label>
+      </details>
+    </form>
+
+    <div id="adminApp" class="rs-hidden">
+      <div id="codesSection" class="rs-hidden">
+        <div class="rs-section-title"><h2>Access Codes</h2></div>
+        <div class="rs-card">
+          <form id="codeForm" class="rs-row">
+            <input class="rs-input" name="label" placeholder="Who is it for? e.g. Mod - Jess" maxlength="60" style="max-width:280px">
+            <button class="rs-btn small primary">Generate code</button>
+          </form>
+          <div id="newCode" class="rs-hidden" style="margin-top:12px"></div>
+          <div id="codeList" style="margin-top:12px;overflow-x:auto"></div>
+        </div>
+      </div>
+
+      <div class="rs-section-title"><h2>Pending Agency Applications</h2><button class="rs-btn small" id="reloadBtn">Reload</button></div>
+      <div id="pendingList" class="rs-list"></div>
+
+      <div class="rs-section-title"><h2>Matches</h2>
+        <select class="rs-select" id="matchFilter" style="width:auto">
+          <option value="active">Active / disputed</option>
+          <option value="finished">Finished</option>
+          <option value="all">All</option>
+        </select></div>
+      <div id="matchList"></div>
+
+      <div class="rs-section-title"><h2>Agencies</h2></div>
+      <div id="agencyTable"></div>
+
+      <div class="rs-section-title"><h2>Creator Tools</h2></div>
+      <div class="rs-card">
+        <form id="pinForm" class="rs-row" style="margin-bottom:10px">
+          <input class="rs-input" name="handle" placeholder="@handle" style="max-width:200px" required>
+          <input class="rs-input" name="pin" placeholder="new 4-digit PIN" inputmode="numeric" maxlength="4" style="max-width:160px" required>
+          <button class="rs-btn small">Reset PIN</button>
+        </form>
+        <form id="leagueForm" class="rs-row" style="margin-bottom:10px">
+          <input class="rs-input" name="handle" placeholder="@handle" style="max-width:200px" required>
+          <select class="rs-select" name="league" style="max-width:100px"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+          <button class="rs-btn small">Set League</button>
+        </form>
+        <form id="deleteForm" class="rs-row">
+          <input class="rs-input" name="handle" placeholder="@handle" style="max-width:200px" required>
+          <button class="rs-btn small danger">Delete Profile</button>
+          <span class="rs-hint">Frees a handle someone claimed by mistake. Deletes their matches too.</span>
+        </form>
+      </div>
+
+      <div class="rs-section-title"><h2>Score Watcher</h2></div>
+      <div class="rs-card" id="watcherBox"></div>
+    </div>
+  </main>
+
+  <script type="module" src="/ringside/admin/admin.js"></script>
+</body>
+</html>

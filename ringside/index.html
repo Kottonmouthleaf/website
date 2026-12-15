@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05110a">
+  <title>Ringside · TikTok LIVE Battle Board · 4Leaf Software</title>
+  <meta name="description" content="Ringside: post open PK challenges, lock in fight cards, auto-track TikTok LIVE battle scores and climb the creator and agency leaderboards.">
+  <meta property="og:title" content="Ringside · TikTok LIVE Battle Board">
+  <meta property="og:description" content="Open challenges, fight cards, VS flyers and live leaderboards for TikTok LIVE creators and agencies.">
+  <meta property="og:url" content="https://4leafsoftware.com/ringside">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://4leafsoftware.com/ringside">
+  <link rel="icon" href="/assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <link rel="stylesheet" href="/ringside/ringside.css?v=1">
+</head>
+<body class="rs">
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()">
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/#products">Products</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/#about">About</a>
+    </nav>
+  </header>
+
+  <nav class="rs-tabs" role="tablist" aria-label="Ringside">
+    <button role="tab" data-tab="challenges" aria-selected="true"><span class="ico">🥊</span>Challenges</button>
+    <button role="tab" data-tab="card" aria-selected="false"><span class="ico">🔥</span>Fight Card<i class="dot rs-hidden" id="liveDot"></i></button>
+    <button role="tab" data-tab="leaders" aria-selected="false"><span class="ico">🏆</span>Leaders</button>
+    <button role="tab" data-tab="agencies" aria-selected="false"><span class="ico">🛡️</span>Agencies</button>
+    <button role="tab" data-tab="me" aria-selected="false"><span class="ico">👤</span>Me</button>
+  </nav>
+
+  <main class="rs-main" id="app">
+    <div class="rs-hero">
+      <div>
+        <h1>Ring<span>side</span></h1>
+        <p>TikTok LIVE battle board</p>
+      </div>
+      <button class="rs-me-chip rs-hidden" id="meChip" type="button"></button>
+      <button class="rs-btn primary small" id="joinBtn" type="button">Join Ringside</button>
+    </div>
+
+    <section data-panel="challenges">
+      <button class="rs-btn primary block" id="postBtn" type="button">＋ Post Open Challenge</button>
+      <div class="rs-section-title"><h2>Open Challenges</h2></div>
+      <div class="rs-chips scroll" id="leagueFilter" role="group" aria-label="Filter by league">
+        <button class="rs-chip" data-league="mine" aria-pressed="true">I can accept</button>
+        <button class="rs-chip" data-league="all" aria-pressed="false">All</button>
+        <button class="rs-chip" data-league="A" aria-pressed="false">A League</button>
+        <button class="rs-chip" data-league="B" aria-pressed="false">B League</button>
+        <button class="rs-chip" data-league="CD" aria-pressed="false">C / D League</button>
+      </div>
+      <div class="rs-list" id="openList" style="margin-top:12px"><div class="rs-skeleton"></div></div>
+    </section>
+
+    <section data-panel="card" class="rs-hidden">
+      <div class="rs-section-title"><h2>Live &amp; Upcoming</h2></div>
+      <div class="rs-list" id="cardList"></div>
+      <div class="rs-section-title"><h2>Recent Results</h2></div>
+      <div class="rs-list" id="recentList"></div>
+    </section>
+
+    <section data-panel="leaders" class="rs-hidden">
+      <div class="rs-chips" role="group" aria-label="Leaderboard type" id="lbToggle" style="margin-bottom:12px">
+        <button class="rs-chip" data-lb="solo" aria-pressed="true">Solo Creators</button>
+        <button class="rs-chip" data-lb="agency" aria-pressed="false">Agency Standings</button>
+      </div>
+      <div class="rs-lb" id="lbList"></div>
+      <p class="rs-hint" style="margin-top:12px">Reliability % = scheduled battles showed up for. No-shows are flagged automatically 15 minutes after start time.</p>
+    </section>
+
+    <section data-panel="agencies" class="rs-hidden">
+      <div class="rs-grid2">
+        <button class="rs-btn primary" id="applyBtn" type="button">Register an Agency</button>
+        <button class="rs-btn" id="joinCodeBtn" type="button">Join with Code</button>
+      </div>
+      <div class="rs-section-title"><h2>Verified Agencies &amp; Crews</h2></div>
+      <div class="rs-list" id="agencyList"></div>
+    </section>
+
+    <section data-panel="me" class="rs-hidden">
+      <div id="mePanel"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <a href="/" class="brand"><img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()"><span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span></a>
+        <p>Independent software studio building desktop, mobile, AI and web products.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <b>Explore</b>
+        <a href="/#products">Products</a>
+        <a href="/patch-notes.html">Patch Notes</a>
+        <a href="/#about">About</a>
+        <a href="/ringside/">Ringside</a>
+      </nav>
+    </div>
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="mono">ringside.ring(nextFight);</span></div>
+  </footer>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+
+  <script type="module" src="/ringside/app.js"></script>
+</body>
+</html>
