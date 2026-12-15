@@ -155,7 +155,7 @@
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="config.js"></script>
-  <script src="products.js?v=3"></script>
+  <script src="products.js?v=4"></script>
   <script>
     // Builds the product cards and filters from products.js.
     // Download buttons follow the switches in config.js.
@@ -173,7 +173,8 @@
         const L = S[p.downloads] || {};
         const keys = Object.keys(NAMES);
         const allLive = keys.every(k => L[k]), anyLive = keys.some(k => L[k]);
-        const caption = allLive ? '' : anyLive ? 'Free beta, download for your platform:' : 'Invite-only beta, apply for your platform:';
+        const caption = p.trial && anyLive ? p.trial.text + ' Download for your platform:'
+          : allLive ? '' : anyLive ? 'Free beta, download for your platform:' : 'Invite-only beta, apply for your platform:';
         const btns = keys.map(k => {
           const name = NAMES[k];
           if (L[k]) {
@@ -193,7 +194,7 @@
           }
           return '<span class="btn btn-disabled">' + name + ' — invite only</span>';
         }).join('');
-        const badge = allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
+        const badge = p.trial && anyLive ? p.trial.badge : allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
         return { badge, html: (caption ? '<p class="beta-caption">' + caption + '</p>' : '') + '<div class="platform-btns">' + btns + '</div>' };
       }
 
@@ -209,7 +210,7 @@
         }
         const plats = (p.platforms || []).map(x => '<li>' + esc(x) + '</li>').join('');
         const notes = p.patchNotes && p.status !== 'soon' ? '<a class="small-link" href="patch-notes.html#' + esc(p.id) + '">Patch notes</a>' : '';
-        const kind = badge === 'Available' ? 'available' : (p.status || '');
+        const kind = badge === 'Available' || (p.trial && badge === p.trial.badge) ? 'available' : (p.status || '');
         return '<article class="card reveal' + (p.status === 'soon' ? ' card-soon' : '') + '" data-category="' + esc(p.category) + '">' +
           '<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">' + esc(p.id) + '</span>' +
           (badge ? '<span class="badge badge-' + esc(kind) + '">' + esc(badge) + '</span>' : '') + '</div>' +

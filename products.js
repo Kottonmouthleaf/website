@@ -21,6 +21,8 @@
 //               PAID: add the product with a price to worker/src/products.js and give it a
 //                     store page (copy /gearleaf/). /get/ then sends people to that page.
 //   storePage   (optional) the paid store page, if it isn't /<id>/
+//   trial       (optional) for a subscription app that's free to download with a trial,
+//               e.g. { badge: 'Free trial', text: 'Free 3-day trial, then ...' }
 //   patchNotes  (optional) gives it a Patch Notes tab:
 //                 releasesRepo  GitHub repo whose releases are the notes (automatic)
 //                 file          patch-notes/<id>.md in this website (written by hand)
@@ -32,8 +34,9 @@ window.PRODUCTS = [
     name: 'Leafious',
     icon: '⚡',
     category: 'Creator tools',
-    status: 'beta',
+    status: 'available',
     platforms: ['Windows', 'Android', 'iOS'],
+    trial: { badge: 'Free trial', text: 'Free 3-day trial, then $9.99 a month or $99 a year.' },
     summary: 'An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more.',
     downloads: 'leafious',
     patchNotes: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md', platforms: true }

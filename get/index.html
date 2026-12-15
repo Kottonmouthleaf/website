@@ -72,7 +72,7 @@
   </footer>
 
   <script src="/config.js"></script>
-  <script src="/products.js?v=3"></script>
+  <script src="/products.js?v=4"></script>
   <script src="/store.js?v=1"></script>
   <script>
   (async function () {
@@ -92,7 +92,7 @@
     if (!p) return unavailable('We couldn\'t find that program. Pick one from the products page.');
     $('title').textContent = 'Get ' + p.name;
     $('win-title').textContent = p.id + (version ? ' ' + version : '');
-    $('badge').textContent = p.status === 'beta' ? 'Free beta' : 'Free';
+    $('badge').textContent = p.trial ? p.trial.badge : p.status === 'beta' ? 'Free beta' : 'Free';
     if (p.liveSwitch && !S[p.liveSwitch]) return unavailable(p.name + ' is coming soon.');
 
     // Only platforms switched on in config.js can be downloaded.
@@ -110,7 +110,7 @@
     if (plats.includes(q.get('platform'))) $('f-platform').value = q.get('platform');
     $('plat-wrap').hidden = plats.length < 2;
     $('p-name').textContent = p.name + (version ? ' ' + version : '');
-    const setSub = () => { $('p-sub').textContent = NAMES[$('f-platform').value] + (version ? '' : ' · newest version'); };
+    const setSub = () => { $('p-sub').textContent = NAMES[$('f-platform').value] + (version ? '' : ' · newest version') + (p.trial ? '. ' + p.trial.text : ''); };
     setSub(); $('f-platform').addEventListener('change', setSub);
     // Free or paid? The price lives in one place: worker/src/products.js.
     // A product listed there with a price above $0 is paid, so this page sends people
