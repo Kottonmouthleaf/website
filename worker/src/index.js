@@ -25,7 +25,7 @@ export default {
 
 let schemaReady = false;
 // Changes to tables that already exist. Each one fails harmlessly once it's done.
-const MIGRATIONS = ['ALTER TABLE releases ADD COLUMN sha256 TEXT'];
+const MIGRATIONS = ['ALTER TABLE releases ADD COLUMN sha256 TEXT', 'ALTER TABLE licenses ADD COLUMN source TEXT', 'ALTER TABLE licenses ADD COLUMN note TEXT'];
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const fail = (status, msg) => { throw new HttpError(status, msg); };
 
@@ -72,6 +72,9 @@ async function route(req, env, ctx) {
     if (p === '/api/admin/taxes' && m === 'GET') return taxSummary(url, env);
     if (p === '/api/admin/transactions.csv' && m === 'GET') return transactionsCsv(url, env);
     if (p === '/api/admin/releases' && m === 'GET') return listReleases(env);
+    if (p === '/api/admin/free-licenses' && m === 'GET') return listFreeLicenses(env);
+    if (p === '/api/admin/free-licenses' && m === 'POST') return giveFreeLicense(req, env);
+    if (p === '/api/admin/free-licenses/revoke' && m === 'POST') return revokeFreeLicense(req, env);
     if (p === '/api/admin/releases' && m === 'PUT') return uploadRelease(req, url, env);
   }
   fail(404, 'Not found');
@@ -555,7 +558,7 @@ async function appLicense(req, env, productId, action) {
     license_id: String(lic.id), update_eligible: eligible, cloud_backup_enabled: true,
     latest_version: rel ? rel.version : null, sha256: rel && rel.sha256 ? rel.sha256 : null,
     download_url: rel ? SITE + '/api/download?token=' + await signToken(env, { t: 'dl', l: lic.id, p: productId, v: rel.version }, 2 * 86400) : null,
-    message: action === 'activate' ? 'License activated. Thank you for buying ' + prod.name + '!' : null
+    message: action === 'activate' ? (lic.source === 'free' ? 'License activated. Enjoy ' + prod.name + '!' : 'License activated. Thank you for buying ' + prod.name + '!') : null
   });
 }
 
@@ -686,7 +689,8 @@ async function adminStatus(env) {
   const products = {};
   for (const id of Object.keys(PRODUCTS)) products[id] = { name: PRODUCTS[id].name, live: await isLive(env, id), lifetime_price: PRODUCTS[id].lifetimePrice, updates_price: PRODUCTS[id].updatesPrice };
   return json({ paypal, paypal_sandbox: sandbox, paypal_env: ppEnv(env), webhook: !!await setting(env, 'webhook:' + ppEnv(env)), downloads_storage: !!env.FILES, products,
-    licenses: (await env.DB.prepare('SELECT COUNT(*) AS n FROM licenses').first()).n });
+    licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE COALESCE(source,'paypal') <> 'free'").first()).n,
+    free_licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE source = 'free' AND status = 'active'").first()).n });
 }
 
 async function connectPaypal(env) {
@@ -742,6 +746,42 @@ async function transactionsCsv(url, env) {
     dollars(sign(r) * r.gross_amount), dollars(sign(r) * r.paypal_fee), dollars(sign(r) * r.net_amount), r.currency, r.status, r.related_transaction_id].map(q).join(','));
   return new Response([head.join(','), ...lines].join('\r\n') + '\r\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8',
     'Content-Disposition': `attachment; filename="4leaf-transactions-${year}.csv"`, 'Cache-Control': 'no-store' } });
+}
+
+// Free codes the owner gives away. No money moves, so nothing goes in the tax ledger.
+async function giveFreeLicense(req, env) {
+  const b = await body(req);
+  const prod = product(String(b.product_id || ''));
+  const email = cleanEmail(b.email);
+  if (!validEmail(email)) fail(400, 'Enter the email address of the person getting the code.');
+  const t = now();
+  const until = new Date();
+  if (b.updates === 'forever') until.setUTCFullYear(until.getUTCFullYear() + 100);
+  else if (b.updates === '1y') until.setUTCFullYear(until.getUTCFullYear() + 1);
+  const updatesUntil = b.updates === 'forever' || b.updates === '1y' ? until.toISOString() : t;
+  for (let i = 0; i < 5; i++) {
+    const key = await newKey(prod);
+    const r = await env.DB.prepare(`INSERT OR IGNORE INTO licenses (license_key, product_id, customer_email, customer_name, status,
+      purchased_at, updates_until, max_activations, source, note) VALUES (?,?,?,?,'active',?,?,?,'free',?)`)
+      .bind(key, String(b.product_id), email, String(b.name || '').trim().slice(0, 100) || null, t, updatesUntil, prod.maxActivations,
+        String(b.note || '').trim().slice(0, 200) || null).run();
+    if (r.meta.changes) return json({ ok: true, license_key: key, email, updates_until: updatesUntil });
+  }
+  fail(500, 'Could not make a code. Please try again.');
+}
+
+async function listFreeLicenses(env) {
+  return json({ licenses: (await env.DB.prepare(`SELECT l.license_key, l.product_id, l.customer_email, l.customer_name, l.note, l.status,
+    l.purchased_at, l.updates_until, (SELECT COUNT(*) FROM activations a WHERE a.license_id = l.id) AS pcs
+    FROM licenses l WHERE l.source = 'free' ORDER BY l.purchased_at DESC LIMIT 200`).all()).results });
+}
+
+async function revokeFreeLicense(req, env) {
+  const b = await body(req);
+  const key = String(b.license_key || '').trim().toUpperCase();
+  const r = await env.DB.prepare("UPDATE licenses SET status = 'revoked' WHERE license_key = ? AND source = 'free'").bind(key).run();
+  if (!r.meta.changes) fail(404, 'Free code not found.');
+  return json({ ok: true });
 }
 
 async function listReleases(env) {

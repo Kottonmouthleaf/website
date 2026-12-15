@@ -26,3 +26,7 @@ Gearleaf 1.5 already has a license client. In Gearleaf's settings, **License ser
 and reads `{ license_id, status, update_eligible, cloud_backup_enabled, latest_version, download_url, sha256, message }`.
 Keys are `GL-XXXXX-XXXXX-XXXXX-CCCCC`; the last group is the checksum Gearleaf checks offline (`keySalt` in `src/products.js`).
 Each Gearleaf install (`install_id`) uses one of the license's PC slots.
+
+## Free codes
+
+On /admin, "Give a free code" makes a working license key at no charge (`POST /api/admin/free-licenses` with product_id, email, name, note, updates = none | 1y | forever). These licenses have `source = 'free'`, never touch the tax ledger, and can be turned off from the same page (`POST /api/admin/free-licenses/revoke`), which makes the program reject the key.

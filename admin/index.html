@@ -60,6 +60,25 @@
         <h3>Versions</h3>
         <div class="table-wrap"><table class="data"><thead><tr><th>Product</th><th>Version</th><th>File</th><th>Uploaded</th></tr></thead><tbody id="releases"></tbody></table></div>
       </div></div>
+      <div class="panel"><div class="panel-body">
+        <h2>Give a free code</h2>
+        <p class="muted small">Makes a working license key at no charge. Send the code to the person yourself. They can sign in at 4leafsoftware.com/account with their email and the code to download. Free codes don't show up in the tax ledger.</p>
+        <div class="grid-2">
+          <label class="field">Product<select id="f-product"></select></label>
+          <label class="field">Their email<input id="f-email" type="email" placeholder="name@example.com" /></label>
+          <label class="field">Their name (optional)<input id="f-name" /></label>
+          <label class="field">Updates<select id="f-updates">
+            <option value="none">Current version only (no updates)</option>
+            <option value="1y">1 year of updates</option>
+            <option value="forever">Updates forever</option>
+          </select></label>
+        </div>
+        <label class="field">Note to yourself (optional)<input id="f-note" placeholder="Why you gave it, e.g. beta tester" /></label>
+        <div><button class="btn btn-primary" id="give" type="button">Make free code</button></div>
+        <div id="f-result" class="notice" hidden></div>
+        <h3>Free codes given</h3>
+        <div class="table-wrap"><table class="data"><thead><tr><th>Code</th><th>Who</th><th>Updates until</th><th>PCs</th><th>Status</th><th></th></tr></thead><tbody id="free"></tbody></table></div>
+      </div></div>
     </div>
   </main>
   <script src="/store.js?v=1"></script>
@@ -94,12 +113,32 @@
       $('admin').hidden = false;
       const row = (k, v) => '<tr><td>' + esc(k) + '</td><td>' + v + '</td></tr>';
       $('status').innerHTML = row('PayPal', esc(s.paypal) + ' (' + esc(s.paypal_env) + ')') + row('PayPal payment alerts', s.webhook ? 'connected' : 'not connected yet') +
-        row('Download storage', s.downloads_storage ? 'ready' : 'not set up yet') + row('Licenses sold', s.licenses) +
+        row('Download storage', s.downloads_storage ? 'ready' : 'not set up yet') + row('Licenses sold', s.licenses) + row('Free codes given', s.free_licenses || 0) +
         Object.entries(s.products).map(([id, p]) => row(p.name, (p.live ? '<b class="accent">LIVE</b>' : 'Coming soon (switched off)') + ' · $' + esc(p.lifetime_price) + ' + $' + esc(p.updates_price) + ' updates')).join('');
-      $('r-product').innerHTML = Object.entries(s.products).map(([id, p]) => '<option value="' + esc(id) + '">' + esc(p.name) + '</option>').join('');
+      $('f-product').innerHTML = $('r-product').innerHTML = Object.entries(s.products).map(([id, p]) => '<option value="' + esc(id) + '">' + esc(p.name) + '</option>').join('');
       const r = await adminApi('/admin/releases');
       $('releases').innerHTML = r.releases.map(x => '<tr><td>' + esc(x.product_id) + '</td><td class="mono">' + esc(x.version) + '</td><td>' + esc(x.file_name) + ' <span class="muted small">' + esc(size(x.size)) + '</span></td><td>' + esc(date(x.released_at)) + '</td></tr>').join('') || '<tr><td colspan="4" class="muted">None yet</td></tr>';
+      const fl = await adminApi('/admin/free-licenses');
+      const until = x => new Date(x.updates_until).getUTCFullYear() > new Date().getUTCFullYear() + 50 ? 'Forever' : x.updates_until <= x.purchased_at ? 'No updates' : esc(date(x.updates_until));
+      $('free').innerHTML = fl.licenses.map(x => '<tr><td class="mono">' + esc(x.license_key) + '</td><td>' + esc(x.customer_name || '') + ' <span class="muted small">' + esc(x.customer_email) + '</span>' +
+        (x.note ? '<br><span class="muted small">' + esc(x.note) + '</span>' : '') + '</td><td>' + until(x) + '</td><td>' + esc(x.pcs) + '</td><td>' + esc(x.status) + '</td><td>' +
+        (x.status === 'active' ? '<button class="btn btn-ghost btn-sm" data-revoke="' + esc(x.license_key) + '" type="button">Turn off</button>' : '') + '</td></tr>').join('') || '<tr><td colspan="6" class="muted">None yet</td></tr>';
     }
+    $('give').onclick = async () => {
+      try {
+        const r = await adminApi('/admin/free-licenses', { method: 'POST', body: { product_id: $('f-product').value, email: $('f-email').value,
+          name: $('f-name').value, note: $('f-note').value, updates: $('f-updates').value } });
+        $('f-result').innerHTML = 'Free code for ' + esc(r.email) + ': <b class="mono">' + esc(r.license_key) + '</b>';
+        $('f-result').className = 'notice'; $('f-result').hidden = false;
+        $('f-email').value = $('f-name').value = $('f-note').value = ''; refresh();
+      } catch (e) { $('f-result').textContent = e.message; $('f-result').className = 'notice err'; $('f-result').hidden = false; }
+    };
+    $('free').onclick = async e => {
+      const k = e.target.dataset && e.target.dataset.revoke;
+      if (!k) return;
+      if (!confirm('Turn off ' + k + '? Gearleaf will stop accepting it.')) return;
+      try { await adminApi('/admin/free-licenses/revoke', { method: 'POST', body: { license_key: k } }); refresh(); } catch (err) { say(err.message, true); }
+    };
     $('connect').onclick = async () => { try { say('Connecting…'); await adminApi('/admin/connect-paypal', { method: 'POST', body: {} }); say('PayPal payment alerts are connected.'); refresh(); } catch (e) { say(e.message, true); } };
     $('upload').onclick = async () => {
       const f = $('r-file').files[0], v = $('r-version').value.trim();
