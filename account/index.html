@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My account | 4Leaf</title>
+  <meta name="description" content="Your 4Leaf licenses and downloads." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/store.css?v=1" />
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/#products">Products</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/#about">About</a>
+    </nav>
+  </header>
+  <main class="page page-narrow">
+    <p class="eyebrow">Account</p>
+    <h1 class="section-title">My licenses &amp; downloads</h1>
+
+    <form class="panel" id="login" hidden novalidate>
+      <div class="panel-body">
+        <p class="muted">Sign in with the email you bought with and your license key.</p>
+        <label class="field">Email<input id="l-email" type="email" autocomplete="email" required /></label>
+        <label class="field">License key<input id="l-key" class="mono" placeholder="GL-XXXX-XXXX-XXXX" autocomplete="off" required /></label>
+        <div id="login-msg" class="notice err" hidden></div>
+        <div><button class="btn btn-primary" type="submit">Sign in</button></div>
+      </div>
+    </form>
+
+    <div id="acct" class="stack" hidden>
+      <div class="row" style="justify-content:space-between"><span class="muted" id="acct-email"></span><button class="btn btn-ghost btn-sm" id="logout" type="button">Sign out</button></div>
+      <div id="acct-msg" class="notice err" hidden></div>
+      <div id="licenses" class="stack"></div>
+    </div>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/store.js?v=1"></script>
+  <script>
+  (function () {
+    const { api, esc, date, size, loadPayPal } = STORE;
+    const $ = id => document.getElementById(id);
+    let token = sessionStorage.getItem('acct') || localStorage.getItem('acct');
+    let cfg = null;
+
+    function showLogin() { $('login').hidden = false; $('acct').hidden = true; }
+    $('login').addEventListener('submit', async e => {
+      e.preventDefault(); $('login-msg').hidden = true;
+      try {
+        token = (await api('/account/login', { body: { email: $('l-email').value, license_key: $('l-key').value } })).account_token;
+        localStorage.setItem('acct', token); load();
+      } catch (err) { $('login-msg').textContent = err.message; $('login-msg').hidden = false; }
+    });
+    $('logout').onclick = () => { localStorage.removeItem('acct'); sessionStorage.removeItem('acct'); token = null; showLogin(); };
+
+    const STATUS = { active: 'Active', pending: 'Payment clearing', refunded: 'Refunded', revoked: 'Revoked' };
+    function licenseHtml(l) {
+      const subActive = l.subscription_status === 'ACTIVE';
+      const per = l.updates_interval === 'MONTH' ? 'month' : 'year';
+      const dl = l.downloads.length ? '<table class="data"><thead><tr><th>Version</th><th>Released</th><th class="num">Size</th><th></th></tr></thead><tbody>' +
+        l.downloads.map((d, i) => '<tr><td class="mono">' + esc(d.version) + (i === 0 ? ' <span class="tag">newest for you</span>' : '') + '</td><td>' + esc(date(d.released_at)) + '</td><td class="num">' + esc(size(d.size)) +
+          '</td><td class="num"><a class="btn btn-primary btn-sm" href="' + esc(d.url) + '">Download</a></td></tr>').join('') + '</tbody></table>'
+        : '<p class="muted">' + (l.status === 'active' ? 'No download is ready yet. Check back soon.' : 'Downloads are not available for this license.') + '</p>';
+      const acts = l.activations.length ? '<table class="data"><thead><tr><th>PC</th><th>Last used</th><th></th></tr></thead><tbody>' +
+        l.activations.map(a => '<tr><td>' + esc(a.machine_name || 'Shop PC') + '</td><td>' + esc(date(a.last_seen)) + '</td><td class="num"><button class="btn btn-danger btn-sm" data-reset="' + a.id + '" type="button">Remove PC</button></td></tr>').join('') + '</tbody></table>'
+        : '<p class="muted">Not activated on any PC yet.</p>';
+      let sub;
+      if (subActive) sub = '<p>Active. Updates included through <b>' + esc(date(l.updates_until)) + '</b>, then it renews.</p><div class="row"><button class="btn btn-ghost btn-sm" data-cancel="' + esc(l.license_key) + '" type="button">Cancel updates plan</button><a class="small-link" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener">Manage in PayPal</a></div>';
+      else sub = (l.subscription_id ? '<p class="muted">Not active. Updates were included through ' + esc(date(l.updates_until)) + '.</p>' : '<p class="muted">Get every new version and priority support for $' + esc(l.updates_price) + ' a ' + per + '. Cancel anytime and keep what you have.</p>') +
+        (l.newer_versions ? '<p class="notice warn">' + l.newer_versions + ' newer version' + (l.newer_versions > 1 ? 's are' : ' is') + ' available with the updates plan.</p>' : '') +
+        (l.status === 'active' ? '<div class="sub-btn" data-sub="' + esc(l.license_key) + '" style="max-width:360px"></div>' : '');
+      return '<div class="panel"><div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">' + esc(l.product_id) + '</span><span class="badge ' + (l.status === 'active' ? 'badge-available' : 'badge-soon') + '">' + esc(STATUS[l.status] || l.status) + '</span></div>' +
+        '<div class="panel-body"><h2>' + esc(l.product_name) + '</h2><div class="key-box">' + esc(l.license_key) + '</div><p class="muted small">Bought ' + esc(date(l.purchased_at)) + '. Works on ' + l.max_activations + ' PCs at a time.</p>' +
+        '<h3>Downloads</h3>' + dl + '<h3>Activated PCs</h3>' + acts + '<h3>Updates &amp; Priority Support</h3>' + sub + '</div></div>';
+    }
+
+    async function load() {
+      if (!token) return showLogin();
+      let data;
+      try { data = await api('/account', { token }); }
+      catch (e) { if (e.status === 401) { localStorage.removeItem('acct'); sessionStorage.removeItem('acct'); token = null; return showLogin(); } $('acct-msg').textContent = e.message; $('acct-msg').hidden = false; return; }
+      localStorage.setItem('acct', token);
+      $('login').hidden = true; $('acct').hidden = false; $('acct-email').textContent = data.email;
+      $('licenses').innerHTML = data.licenses.map(licenseHtml).join('') || '<p class="muted">No licenses yet.</p>';
+      const slots = document.querySelectorAll('[data-sub]');
+      if (!slots.length) return;
+      try {
+        cfg = cfg || await api('/store/config');
+        if (!cfg.paypal_client_id) return;
+        const paypal = await loadPayPal(cfg.paypal_client_id, { vault: 'true', intent: 'subscription' });
+        slots.forEach(el => {
+          const key = el.dataset.sub;
+          paypal.Buttons({ style: { label: 'subscribe', shape: 'rect' },
+            createSubscription: async () => (await api('/subscription/create', { body: { license_key: key, account_token: token } })).id,
+            onApprove: async d => { await api('/subscription/confirm', { body: { license_key: key, account_token: token, subscription_id: d.subscriptionID } }); load(); },
+            onError: () => { $('acct-msg').textContent = 'PayPal ran into a problem. Please try again.'; $('acct-msg').hidden = false; }
+          }).render(el);
+        });
+      } catch (e) { }
+    }
+
+    $('licenses').addEventListener('click', async e => {
+      const r = e.target.closest('[data-reset]'), c = e.target.closest('[data-cancel]');
+      try {
+        if (r) { r.disabled = true; await api('/account/reset-activation', { token, body: { activation_id: Number(r.dataset.reset) } }); load(); }
+        if (c) {
+          if (c.dataset.sure !== '1') { c.dataset.sure = '1'; c.textContent = 'Click again to cancel'; return; }
+          c.disabled = true; await api('/account/cancel-subscription', { token, body: { license_key: c.dataset.cancel } }); load();
+        }
+      } catch (err) { $('acct-msg').textContent = err.message; $('acct-msg').hidden = false; }
+    });
+    load();
+  })();
+  </script>
+
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span><a href="/account/" class="muted">My account</a></span></div>
+  </footer>
+</body>
+</html>

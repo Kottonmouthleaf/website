@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tax &amp; sales ledger | 4Leaf</title>
+  <meta name="description" content="Owner page." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/store.css?v=1" />
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/#products">Products</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/#about">About</a>
+    </nav>
+  </header>
+  <main class="page">
+    <p class="eyebrow no-print">Owner</p>
+    <h1 class="section-title">Tax &amp; sales ledger</h1>
+    <form class="panel no-print" id="admin-login" hidden>
+      <div class="panel-body">
+        <p class="muted">Owner sign-in</p>
+        <label class="field">Password<input id="admin-pw" type="password" autocomplete="current-password" required /></label>
+        <div id="admin-msg" class="notice err" hidden></div>
+        <div><button class="btn btn-primary" type="submit">Sign in</button></div>
+      </div>
+    </form>
+
+    <div id="ledger" class="stack" hidden>
+      <div class="row no-print">
+        <label class="field" style="flex-direction:row;align-items:center">Tax year <select id="year"></select></label>
+        <button class="btn btn-primary btn-sm" id="print" type="button">Print / save Schedule C summary as PDF</button>
+        <button class="btn btn-ghost btn-sm" id="csv" type="button">Download all transactions (CSV)</button>
+        <a class="small-link" href="/admin/">Store admin</a>
+      </div>
+      <div id="msg" class="notice err no-print" hidden></div>
+      <div class="panel"><div class="panel-body">
+        <div class="print-only"><b>4Leaf Software &amp; Development</b></div>
+        <h2>Schedule C summary, <span id="y-title"></span></h2>
+        <p class="muted small">Online store sales through PayPal, from 4leafsoftware.com records. Dates follow <span id="tz"></span> time. Amounts are from PayPal's own fee breakdown for each payment.</p>
+        <div class="table-wrap"><table class="data" id="summary"></table></div>
+        <p class="muted small">Line 10 is PayPal's processing fees, minus any fees PayPal gave back on refunds. "Store net" is store income after refunds and PayPal fees only; your other business expenses go on the rest of Schedule C. This is a record-keeping report, not tax advice. Check it against your PayPal annual statement and give it to your tax preparer.</p>
+      </div></div>
+    </div>
+  </main>
+  <script src="/store.js?v=1"></script>
+  <script>
+  (async function () {
+    // Owner sign-in (shared by the owner pages). Token lasts 12 hours, this tab only.
+    async function adminToken() {
+      let t = sessionStorage.getItem('admin');
+      if (t) return t;
+      return new Promise(done => {
+        const f = document.getElementById('admin-login'); f.hidden = false;
+        f.addEventListener('submit', async e => {
+          e.preventDefault();
+          const m = document.getElementById('admin-msg'); m.hidden = true;
+          try {
+            t = (await STORE.api('/admin/login', { body: { password: document.getElementById('admin-pw').value } })).admin_token;
+            sessionStorage.setItem('admin', t); f.hidden = true; done(t);
+          } catch (err) { m.textContent = err.message; m.hidden = false; }
+        });
+      });
+    }
+    async function adminApi(path, opts = {}) {
+      try { return await STORE.api(path, Object.assign({ token: await adminToken() }, opts)); }
+      catch (e) { if (e.status === 401) { sessionStorage.removeItem('admin'); location.reload(); } throw e; }
+    }
+
+    const { esc } = STORE;
+    const $ = id => document.getElementById(id);
+    const money = v => { const n = Number(v); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    async function show(year) {
+      try {
+        const d = await adminApi('/admin/taxes?year=' + encodeURIComponent(year));
+        $('ledger').hidden = false; $('msg').hidden = true;
+        if (!$('year').options.length || ![...$('year').options].some(o => +o.value === d.year)) {
+          $('year').innerHTML = d.years.slice().reverse().map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + y + '</option>').join('');
+        }
+        $('y-title').textContent = d.year; $('tz').textContent = d.timezone.replace('_', ' ');
+        document.title = '4Leaf Schedule C summary ' + d.year;
+        const prods = Object.values(d.products);
+        const cols = prods.map(p => '<th class="num">' + esc(p.name) + '</th>').join('') + '<th class="num">Store total</th>';
+        const line = (label, key) => '<tr' + (key === 'net' ? ' class="total"' : '') + '><td>' + label + '</td>' + prods.map(p => '<td class="num">' + money(p[key]) + '</td>').join('') + '<td class="num">' + money(d.total[key]) + '</td></tr>';
+        const count = (label, key) => '<tr><td class="muted small">' + label + '</td>' + prods.map(p => '<td class="num muted small">' + p[key] + '</td>').join('') + '<td class="num muted small">' + d.total[key] + '</td></tr>';
+        $('summary').innerHTML = '<thead><tr><th></th>' + cols + '</tr></thead><tbody>' +
+          line('Part I, Line 1: Gross receipts', 'gross_receipts') + line('Part I, Line 2: Returns &amp; refunds', 'refunds') +
+          line('Part II, Line 10: Commissions &amp; fees (PayPal)', 'paypal_fees') + line('Store net', 'net') +
+          count('Payments', 'sales') + count('Refunds', 'refund_count') + '</tbody>';
+      } catch (e) { $('ledger').hidden = false; $('msg').textContent = e.message; $('msg').hidden = false; }
+    }
+    $('year').onchange = () => show($('year').value);
+    $('print').onclick = () => window.print();
+    $('csv').onclick = async () => {
+      try {
+        const y = $('year').value;
+        const res = await STORE.api('/admin/transactions.csv?year=' + encodeURIComponent(y), { token: await adminToken(), raw: true });
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: '4leaf-transactions-' + y + '.csv' });
+        document.body.appendChild(a); a.click(); a.remove();
+      } catch (e) { $('msg').textContent = e.message; $('msg').hidden = false; }
+    };
+    show(new Date().getFullYear());
+  })();
+  </script>
+
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span><a href="/account/" class="muted">My account</a></span></div>
+  </footer>
+</body>
+</html>
