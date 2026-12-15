@@ -1,0 +1,62 @@
+// Every product on the site lives in this list. The homepage cards, the category
+// filters and the Patch Notes tabs are all built from it.
+//
+// To add a new product: copy one block below, paste it where you want it in the
+// list, and change the words. That's it.
+//
+//   id          short name with no spaces (used in links, e.g. patch-notes.html#chip)
+//   name        the name people see
+//   icon        one emoji
+//   category    any words you like. Each new category gets its own filter button.
+//   status      'available', 'beta' or 'soon' (coming soon)
+//   platforms   where it runs, e.g. ['Windows', 'Android', 'iOS', 'Web']
+//   summary     a sentence or two about it
+//   link        (optional) main button: { text: 'Open →', href: 'https://...' }
+//   downloads   (optional) name of the download switches in config.js (see "leafious" there)
+//   patchNotes  (optional) gives it a Patch Notes tab:
+//                 releasesRepo  GitHub repo whose releases are the notes (automatic)
+//                 file          patch-notes/<id>.md in this website (written by hand)
+//                 platforms     true = Windows / Android / iOS sub-tabs
+//                 noDownloads   true = never show download buttons on the notes
+window.PRODUCTS = [
+  {
+    id: 'leafious',
+    name: 'Leafious',
+    icon: '⚡',
+    category: 'Creator tools',
+    status: 'beta',
+    platforms: ['Windows', 'Android', 'iOS'],
+    summary: 'An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more.',
+    downloads: 'leafious',
+    patchNotes: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md', platforms: true }
+  },
+  {
+    id: 'codex',
+    name: 'The Enigma Codex',
+    icon: '📖',
+    category: 'Guides',
+    status: 'available',
+    platforms: ['Web'],
+    summary: 'The TikTok & TikTok LIVE strategy book. Practical, tested playbooks for growing your audience, running better LIVEs and turning viewers into a community.',
+    link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' },
+    patchNotes: { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md' }
+  },
+  {
+    id: 'leafcast',
+    name: 'Leafcast',
+    icon: '🎭',
+    category: 'Creator tools',
+    status: 'soon',
+    summary: 'Real-time avatar face tracking. Bring your own character to life on camera with expression and head tracking.',
+    patchNotes: { file: 'patch-notes/leafcast.md' }
+  },
+  {
+    id: 'chip',
+    name: 'Chip',
+    icon: '🎛️',
+    category: 'AI & automation',
+    status: 'soon',
+    summary: 'A personal AI co-pilot built for hands-free voice control, desktop automation and real-time OBS scene and graphic direction, without cloud lock-in.',
+    patchNotes: { releasesRepo: 'Kottonmouthleaf/chip-updates', file: 'patch-notes/chip.md', noDownloads: true }
+  }
+];

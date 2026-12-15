@@ -4,16 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>4Leaf Software &amp; Development</title>
-  <meta name="description" content="4Leaf Software & Development — creator tools built by a streamer, for streamers. Home of Leafious, The Enigma Codex, Leafcast and Chip." />
+  <meta name="description" content="4Leaf Software & Development is an independent software studio building apps, tools and guides for desktop, mobile and the web." />
   <meta property="og:title" content="4Leaf Software & Development" />
-  <meta property="og:description" content="Creator tools built by a streamer, for streamers." />
+  <meta property="og:description" content="An independent software studio building apps, tools and guides for desktop, mobile and the web." />
   <meta property="og:image" content="https://4leafsoftware.com/assets/logo.png" />
   <meta name="theme-color" content="#05110a" />
   <link rel="icon" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <div class="grid-bg" aria-hidden="true"></div>
@@ -36,111 +36,142 @@
         <img src="assets/logo.png" alt="4Leaf Software & Development clover mascot logo" class="hero-logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'hero-fallback',textContent:'☘'}))" />
       </div>
       <p class="eyebrow">4Leaf Software &amp; Development</p>
-      <h1>Level up your <span class="glow">stream</span>.</h1>
-      <p class="lead">Creator tools built by a streamer, for streamers — stream automation, avatar tracking and the strategy to grow on TikTok LIVE.</p>
+      <h1>Software that <span class="glow">works for you</span>.</h1>
+      <p class="lead">An independent studio building apps, tools and guides for desktop, mobile and the web. Every product starts from a real problem and keeps improving long after launch.</p>
       <div class="cta-row">
-        <a href="#products" class="btn btn-primary">Explore products</a>
-        <a href="#about" class="btn btn-ghost">About us</a>
+        <a href="#products" class="btn btn-primary">Browse products</a>
+        <a href="patch-notes.html" class="btn btn-ghost">Latest updates</a>
+      </div>
+      <ul class="stats" id="stats" aria-label="At a glance"></ul>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">What we build</h2>
+      <div class="pillars">
+        <div class="pillar"><span class="pillar-icon">🖥️</span><h3>Desktop apps</h3><p>Fast, focused programs for Windows.</p></div>
+        <div class="pillar"><span class="pillar-icon">📱</span><h3>Mobile apps</h3><p>Android and iOS apps that go where you go.</p></div>
+        <div class="pillar"><span class="pillar-icon">🤖</span><h3>AI &amp; automation</h3><p>Assistants and tools that take busywork off your hands.</p></div>
+        <div class="pillar"><span class="pillar-icon">🌐</span><h3>Web &amp; guides</h3><p>Online tools, books and playbooks you can open anywhere.</p></div>
       </div>
     </section>
 
     <section id="products" class="section">
       <h2 class="section-title">Products</h2>
-      <div class="cards">
-        <article class="card">
-          <span class="badge" id="leafious-badge">Private beta</span>
-          <div class="card-icon">⚡</div>
-          <h3>Leafious</h3>
-          <p>An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more — on Windows, Android and iOS.</p>
-          <p class="beta-caption" id="leafious-caption">Invite-only beta — apply for your platform:</p>
-          <div class="platform-btns" id="leafious-buttons">
-            <a class="btn btn-disabled" data-plat="windows">Windows</a>
-            <a class="btn btn-disabled" data-plat="android">Android</a>
-            <a class="btn btn-disabled" data-plat="ios">iOS</a>
-          </div>
-          <a class="small-link" href="patch-notes.html#leafious">Patch notes</a>
-        </article>
-
-        <article class="card">
-          <div class="card-icon">📖</div>
-          <h3>The Enigma Codex</h3>
-          <p>The TikTok &amp; TikTok LIVE strategy book. Practical, tested playbooks for growing your audience, running better LIVEs and turning viewers into a community.</p>
-          <a class="btn btn-primary" href="https://kottonmouthleaf.github.io/index.html/" target="_blank" rel="noopener">Open the Codex →</a>
-          <a class="small-link" href="patch-notes.html#codex">Patch notes</a>
-        </article>
-
-        <article class="card card-soon">
-          <span class="badge">Coming soon</span>
-          <div class="card-icon">🎭</div>
-          <h3>Leafcast</h3>
-          <p>Real-time avatar face tracking for streamers. Bring your own character to life on camera with expression and head tracking.</p>
-          <span class="btn btn-disabled" aria-disabled="true">In development</span>
-        </article>
-
-        <article class="card card-soon">
-          <span class="badge">Coming soon</span>
-          <div class="card-icon">🎛️</div>
-          <h3>Chip</h3>
-          <p>Your personal AI co-pilot and live stream producer. Built for hands-free voice control, desktop automation, and real-time OBS scene and graphic direction—giving creators an intelligent control-room assistant without cloud lock-in.</p>
-          <span class="btn btn-disabled" aria-disabled="true">In development</span>
-        </article>
+      <div class="filters" id="filters" role="toolbar" aria-label="Filter products"></div>
+      <div class="cards" id="product-list">
+        <noscript><p class="empty">Turn on JavaScript to see our products.</p></noscript>
       </div>
+      <p class="empty" id="no-results" hidden>Nothing here yet. More is on the way.</p>
     </section>
 
     <section id="about" class="section about">
       <h2 class="section-title">About</h2>
       <div class="about-body">
-        <p>4Leaf Software &amp; Development is an independent studio making tools for live creators. It grew out of years of hands-on work with TikTok LIVE creators — running training sessions, troubleshooting streams and seeing firsthand what tools were missing.</p>
-        <p>Everything we build starts from a real creator problem: keeping chat under control, making streams more interactive, showing up on camera your way, and knowing what actually works to grow. We build it, we use it live, and we keep improving it with the community.</p>
+        <p>4Leaf Software &amp; Development is an independent software studio. We design, build and support our own programs, from desktop and mobile apps to AI assistants, web tools and guides.</p>
+        <p>We started out making tools for live creators, and the same approach carries into everything we make: start from a real problem, build something that solves it, use it ourselves, and keep improving it with the people who use it.</p>
       </div>
     </section>
   </main>
 
   <footer class="footer">
+    <nav class="footer-nav">
+      <a href="#products">Products</a>
+      <a href="patch-notes.html">Patch Notes</a>
+      <a href="#about">About</a>
+    </nav>
     <p>© <span id="year"></span> 4Leaf Software &amp; Development</p>
   </footer>
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="config.js"></script>
+  <script src="products.js?v=2"></script>
   <script>
-    // Leafious buttons, one per platform. Controlled by "leafious" / iosLink / betaEmail in config.js.
+    // Builds the product cards and filters from products.js.
+    // Download buttons follow the switches in config.js.
     (function () {
       const S = window.SITE || {};
-      const L = S.leafious || {};
+      const PRODUCTS = window.PRODUCTS || [];
       const NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
-      const badge = document.getElementById('leafious-badge');
-      const allLive = Object.keys(NAMES).every(k => L[k]);
-      const anyLive = Object.keys(NAMES).some(k => L[k]);
-      if (badge && allLive) badge.remove();
-      else if (badge && anyLive) badge.textContent = 'Free beta';
-      const cap = document.getElementById('leafious-caption');
-      if (cap && allLive) cap.remove();
-      else if (cap && anyLive) cap.textContent = 'Free beta — download for your platform:';
+      const STATUS = { available: 'Available', beta: 'Beta', soon: 'Coming soon' };
+      const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-      document.querySelectorAll('#leafious-buttons [data-plat]').forEach(btn => {
-        const k = btn.dataset.plat, name = NAMES[k];
-        btn.className = 'btn btn-primary';
-        if (L[k]) {
-          // Live: link to the newest installer for this platform.
-          if (k === 'ios') {
-            btn.textContent = 'Get it on iOS →';
-            if (S.iosLink) { btn.href = S.iosLink; btn.target = '_blank'; btn.rel = 'noopener'; }
-            return;
+      // Download / beta buttons, one per platform, for products that use config.js switches.
+      function downloadButtons(p) {
+        const L = S[p.downloads] || {};
+        const keys = Object.keys(NAMES);
+        const allLive = keys.every(k => L[k]), anyLive = keys.some(k => L[k]);
+        const caption = allLive ? '' : anyLive ? 'Free beta, download for your platform:' : 'Invite-only beta, apply for your platform:';
+        const btns = keys.map(k => {
+          const name = NAMES[k];
+          if (L[k]) {
+            if (k === 'ios') {
+              return S.iosLink ? '<a class="btn btn-primary" href="' + esc(S.iosLink) + '" target="_blank" rel="noopener">Get it on iOS →</a>'
+                               : '<a class="btn btn-primary">Get it on iOS →</a>';
+            }
+            // Always the newest version, served from 4leafsoftware.com.
+            return '<a class="btn btn-primary" href="/download/' + k + '">Download for ' + name + ' →</a>';
           }
-          // Always the newest version, served from 4leafsoftware.com.
-          btn.textContent = 'Download for ' + name + ' →';
-          btn.href = '/download/' + k;
-        } else if (S.betaEmail) {
-          // Invite-only: send a beta application for this platform.
-          btn.textContent = name + ' beta →';
-          btn.href = 'mailto:' + S.betaEmail +
-            '?subject=' + encodeURIComponent('Leafious beta request (' + name + ')') +
-            '&body=' + encodeURIComponent("Hi! I'd like to join the Leafious " + name + " beta.\n\nName:\nTikTok / streaming username:\nPlatforms I stream on:\nDevice (" + name + "):\nWhy I'd like to test Leafious:\n");
-        } else {
-          btn.className = 'btn btn-disabled';
-          btn.textContent = name + ' — invite only';
+          if (S.betaEmail) {
+            const href = 'mailto:' + S.betaEmail +
+              '?subject=' + encodeURIComponent(p.name + ' beta request (' + name + ')') +
+              '&body=' + encodeURIComponent("Hi! I'd like to join the " + p.name + ' ' + name + ' beta.\n\nName:\nUsername:\nDevice (' + name + '):\nWhy I\'d like to test ' + p.name + ':\n');
+            return '<a class="btn btn-primary" href="' + esc(href) + '">' + name + ' beta →</a>';
+          }
+          return '<span class="btn btn-disabled">' + name + ' — invite only</span>';
+        }).join('');
+        const badge = allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
+        return { badge, html: (caption ? '<p class="beta-caption">' + caption + '</p>' : '') + '<div class="platform-btns">' + btns + '</div>' };
+      }
+
+      function card(p) {
+        let badge = STATUS[p.status] || '';
+        let action = '';
+        if (p.downloads) {
+          const d = downloadButtons(p); badge = d.badge; action = d.html;
+        } else if (p.link) {
+          action = '<a class="btn btn-primary" href="' + esc(p.link.href) + '"' + (/^https?:/.test(p.link.href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(p.link.text) + '</a>';
+        } else if (p.status === 'soon') {
+          action = '<span class="btn btn-disabled" aria-disabled="true">In development</span>';
         }
-      });
+        const plats = (p.platforms || []).map(x => '<li>' + esc(x) + '</li>').join('');
+        const notes = p.patchNotes && p.status !== 'soon' ? '<a class="small-link" href="patch-notes.html#' + esc(p.id) + '">Patch notes</a>' : '';
+        const kind = badge === 'Available' ? 'available' : (p.status || '');
+        return '<article class="card' + (p.status === 'soon' ? ' card-soon' : '') + '" data-category="' + esc(p.category) + '">' +
+          '<div class="card-top"><div class="card-icon">' + esc(p.icon || '☘') + '</div>' +
+          (badge ? '<span class="badge badge-' + esc(kind) + '">' + esc(badge) + '</span>' : '') + '</div>' +
+          '<p class="card-cat">' + esc(p.category) + '</p>' +
+          '<h3>' + esc(p.name) + '</h3>' +
+          '<p class="card-text">' + esc(p.summary) + '</p>' +
+          (plats ? '<ul class="plat-tags" aria-label="Platforms">' + plats + '</ul>' : '') +
+          action + notes + '</article>';
+      }
+
+      const list = document.getElementById('product-list');
+      list.innerHTML = PRODUCTS.map(card).join('');
+
+      // Category filter buttons: "All" plus one per category used in products.js.
+      const cats = [...new Set(PRODUCTS.map(p => p.category).filter(Boolean))];
+      const filters = document.getElementById('filters');
+      if (cats.length > 1) {
+        filters.innerHTML = ['All'].concat(cats).map(c => '<button class="chip" type="button" data-cat="' + esc(c) + '" aria-pressed="' + (c === 'All') + '">' + esc(c) + '</button>').join('');
+        filters.addEventListener('click', e => {
+          const b = e.target.closest('.chip'); if (!b) return;
+          const c = b.dataset.cat;
+          filters.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+          let shown = 0;
+          list.querySelectorAll('.card').forEach(el => { const on = c === 'All' || el.dataset.category === c; el.hidden = !on; if (on) shown++; });
+          document.getElementById('no-results').hidden = shown > 0;
+        });
+      }
+
+      // Little numbers under the hero, worked out from products.js.
+      const live = PRODUCTS.filter(p => p.status !== 'soon').length;
+      const soon = PRODUCTS.length - live;
+      const plats = new Set(PRODUCTS.flatMap(p => p.platforms || []));
+      document.getElementById('stats').innerHTML =
+        '<li><strong>' + live + '</strong> released</li>' +
+        (soon ? '<li><strong>' + soon + '</strong> in development</li>' : '') +
+        '<li><strong>' + plats.size + '</strong> platforms</li>';
     })();
   </script>
 </body>

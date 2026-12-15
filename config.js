@@ -4,6 +4,8 @@ window.SITE = {
   //   false = invite-only beta (button sends a beta application email)
   //   true  = public (button downloads the newest installer for that platform,
   //           through 4leafsoftware.com/download/windows or /download/android)
+  // Another product can get download switches the same way: add a block like
+  // this one with its own name, then put  downloads: 'thatname'  on it in products.js.
   leafious: {
     windows: true,
     android: true,

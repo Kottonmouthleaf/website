@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Patch Notes · 4Leaf Software &amp; Development</title>
-  <meta name="description" content="Patch notes and update history for Leafious, The Enigma Codex, Leafcast and Chip." />
+  <meta name="description" content="Patch notes and update history for every 4Leaf Software &amp; Development product." />
   <meta name="theme-color" content="#05110a" />
   <link rel="icon" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
   <style>
     .notes-wrap { max-width: 860px; margin: 0 auto; padding: 56px clamp(16px, 5vw, 32px) 80px; }
     .notes-wrap h1 { font-size: clamp(2rem, 5vw, 3rem); text-align: center; margin-bottom: 10px; }
@@ -65,41 +65,45 @@
     <h1 class="section-title">Patch Notes</h1>
     <p class="notes-sub">Every update, product by product.</p>
 
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tab-leafious" aria-controls="leafious" aria-selected="false">Leafious</button>
-      <button class="tab" role="tab" id="tab-codex" aria-controls="codex" aria-selected="false">The Enigma Codex</button>
-      <button class="tab" role="tab" id="tab-leafcast" aria-controls="leafcast" aria-selected="false">Leafcast</button>
-      <button class="tab" role="tab" id="tab-chip" aria-controls="chip" aria-selected="false">Chip</button>
-    </div>
-
-    <section class="panel" id="leafious" role="tabpanel" aria-labelledby="tab-leafious" hidden><p class="empty">Loading…</p></section>
-    <section class="panel" id="codex" role="tabpanel" aria-labelledby="tab-codex" hidden><p class="empty">Loading…</p></section>
-    <section class="panel" id="leafcast" role="tabpanel" aria-labelledby="tab-leafcast" hidden><p class="empty">Loading…</p></section>
-    <section class="panel" id="chip" role="tabpanel" aria-labelledby="tab-chip" hidden><p class="empty">Loading…</p></section>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="panels"></div>
   </main>
 
   <footer class="footer">
+    <nav class="footer-nav">
+      <a href="./#products">Products</a>
+      <a href="patch-notes.html">Patch Notes</a>
+      <a href="./#about">About</a>
+    </nav>
     <p>© <span id="year"></span> 4Leaf Software &amp; Development</p>
   </footer>
 
   <script src="config.js"></script>
+  <script src="products.js?v=2"></script>
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
 
     /*
-      Where the notes come from:
-      - Leafious: GitHub releases on Kottonmouthleaf/leafious-updates (automatic).
-      - The Enigma Codex: GitHub releases on Kottonmouthleaf/index.html (automatic).
-      - Chip: GitHub releases on Kottonmouthleaf/chip-updates (automatic). Download buttons never show.
-      - Leafcast (or extra notes for any product): patch-notes/<product>.md in this repo.
+      Where the notes come from: each product's "patchNotes" in products.js.
+      - releasesRepo: GitHub releases on that repo (automatic).
+      - file: patch-notes/<product>.md in this repo, for notes written by hand.
         Add a new section at the top of the file for each update:  ## Version or title | Date
+      Every product with "patchNotes" gets its own tab, in the same order as products.js.
     */
-    const PRODUCTS = {
-      leafious: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md', platforms: true },
-      codex:    { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md', link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' } },
-      leafcast: { file: 'patch-notes/leafcast.md', emptyText: 'Leafcast is still in development. Patch notes will appear here when it launches.' },
-      chip:     { releasesRepo: 'Kottonmouthleaf/chip-updates', file: 'patch-notes/chip.md', noDownloads: true, emptyText: 'Chip is still in development. Patch notes will appear here when it launches.' }
-    };
+    const PRODUCTS = {};
+    (window.PRODUCTS || []).filter(x => x.patchNotes).forEach(x => {
+      PRODUCTS[x.id] = Object.assign({
+        name: x.name,
+        link: x.link,
+        downloads: x.downloads,
+        emptyText: x.status === 'soon' ? x.name + ' is still in development. Patch notes will appear here when it launches.' : 'No patch notes yet.'
+      }, x.patchNotes);
+    });
+    const FIRST = Object.keys(PRODUCTS)[0];
+    document.getElementById('tabs').innerHTML = Object.keys(PRODUCTS).map(k =>
+      '<button class="tab" role="tab" id="tab-' + k + '" aria-controls="' + k + '" aria-selected="false">' + PRODUCTS[k].name.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</button>').join('');
+    document.getElementById('panels').innerHTML = Object.keys(PRODUCTS).map(k =>
+      '<section class="panel" id="' + k + '" role="tabpanel" aria-labelledby="tab-' + k + '" hidden><p class="empty">Loading…</p></section>').join('');
 
     const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     function inline(s) {
@@ -221,9 +225,10 @@
     async function load(key) {
       const p = PRODUCTS[key], panel = document.getElementById(key);
       let entries = [];
-      // Leafious download buttons only show for platforms switched to true in config.js.
+      // Download buttons only show for platforms switched to true in config.js
+      // (for products that have download switches there, like Leafious).
       const SITE = window.SITE || {};
-      const L = key === 'leafious' ? (SITE.leafious || {}) : null;
+      const L = p.downloads ? (SITE[p.downloads] || {}) : null;
       const hideDl = !!L && !(L.windows || L.android || L.ios);
       const allowExe = !p.noDownloads && (!L || !!L.windows), allowApk = !p.noDownloads && (!L || !!L.android);
       if (p.releasesRepo) {
@@ -256,7 +261,7 @@
         return;
       }
       const extra = p.link ? '<div class="entry-links"><a class="btn btn-ghost" href="' + p.link.href + '" target="_blank" rel="noopener">' + esc(p.link.text) + '</a></div>' : '';
-      const betaNote = hideDl ? '<p class="empty" style="margin-bottom:20px">Leafious is in an invite-only beta right now.' + (SITE.betaEmail ? ' <a href="mailto:' + SITE.betaEmail + '?subject=' + encodeURIComponent('Leafious beta request') + '">Apply for the beta</a>.' : '') + '</p>' : '';
+      const betaNote = hideDl ? '<p class="empty" style="margin-bottom:20px">' + esc(p.name) + ' is in an invite-only beta right now.' + (SITE.betaEmail ? ' <a href="mailto:' + SITE.betaEmail + '?subject=' + encodeURIComponent(p.name + ' beta request') + '">Apply for the beta</a>.' : '') + '</p>' : '';
       const render = list => list.map((e, i) =>
         entryHTML(e, i, e.links ? '<div class="entry-links">' + e.links + '</div>' : (i === 0 ? extra : ''))).join('');
       if (p.platforms) {
@@ -286,7 +291,7 @@
     const loaded = {};
     function show(key) {
       key = (key || '').split('-')[0];
-      if (!PRODUCTS[key]) key = 'leafious';
+      if (!PRODUCTS[key]) key = FIRST;
       tabs.forEach(t => {
         const on = t.getAttribute('aria-controls') === key;
         t.setAttribute('aria-selected', on);
