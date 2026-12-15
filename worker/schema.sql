@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS licenses (
   paypal_capture_id TEXT UNIQUE,
   subscription_id TEXT,
   subscription_status TEXT,
+  source TEXT,                               -- NULL/'paypal' = bought, 'free' = code given away by the owner
+  note TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS licenses_email ON licenses(customer_email);
