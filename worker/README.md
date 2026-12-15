@@ -5,8 +5,8 @@ Runs at `4leafsoftware.com/api/*`. The pages (`/gearleaf/`, `/account/`, `/admin
 - **Selling switch:** `GEARLEAF_LIVE` in `/config.js`. The server reads the same switch, so nobody can buy while it's `false`.
 - **Prices, activations per PC, new products:** `src/products.js`.
 - **PayPal:** reuses the PayPal Business keys saved for Leafious (KV `paypal:live`). PayPal plans and the webhook are created by the "Connect PayPal payment alerts" button on `/admin/`.
-- **Database:** D1 `4leaf-store`, tables in `schema.sql`. Money is stored in cents.
-- **Installers:** R2 bucket `4leaf-downloads`, uploaded from `/admin/`.
+- **Database:** D1 `fourleaf-store`, tables in `schema.sql`. Money is stored in cents.
+- **Installers:** R2 bucket `fourleaf-downloads`, uploaded from `/admin/`.
 - **Owner password:** Worker secret `ADMIN_PASSWORD`.
 
 ## API for programs

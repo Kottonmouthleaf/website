@@ -1,6 +1,7 @@
 // 4Leaf store API: PayPal checkout, license keys, downloads and the sales ledger.
 // Runs on Cloudflare Workers at 4leafsoftware.com/api/*. Pages live on GitHub Pages.
 import { PRODUCTS } from './products.js';
+import { SCHEMA } from './schema.js';
 
 const SITE = 'https://4leafsoftware.com';
 const BRAND = '4Leaf Software & Development';
@@ -8,6 +9,7 @@ const BRAND = '4Leaf Software & Development';
 export default {
   async fetch(req, env, ctx) {
     try {
+      if (!schemaReady) { await env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))); schemaReady = true; }
       return await route(req, env, ctx);
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
@@ -17,6 +19,7 @@ export default {
   }
 };
 
+let schemaReady = false;
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const fail = (status, msg) => { throw new HttpError(status, msg); };
 

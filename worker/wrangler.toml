@@ -1,5 +1,5 @@
 # 4Leaf store API (Cloudflare Worker). Serves 4leafsoftware.com/api/*
-name = "4leaf-store"
+name = "fourleaf-store"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
@@ -16,8 +16,8 @@ TAX_TIMEZONE = "America/Chicago" # which clock decides the tax year
 # Store database: licenses, activations, sales ledger, releases.
 [[d1_databases]]
 binding = "DB"
-database_name = "4leaf-store"
-database_id = "REPLACE_WITH_D1_ID"
+database_name = "fourleaf-store"
+database_id = "dc36f52c-9b05-492c-a7a9-25709eb4dd52"
 
 # Read-only use of the PayPal Business keys already saved for Leafious ("paypal:live").
 [[kv_namespaces]]
@@ -25,8 +25,9 @@ binding = "LEAFIOUS"
 id = "e4c5223f0b294ffab433317ffbbd9488"
 
 # Private installer files (Gearleaf.exe etc). Needs R2 turned on in Cloudflare.
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "4leaf-downloads"
+# Turn on after R2 is enabled in Cloudflare (remove the # marks):
+# [[r2_buckets]]
+# binding = "FILES"
+# bucket_name = "fourleaf-downloads"
 
 # Secret, set on Cloudflare (never in this file): ADMIN_PASSWORD
