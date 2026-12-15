@@ -46,6 +46,13 @@ async function route(req, env, ctx) {
   // Programs call these. Gearleaf's "License server URL" is https://4leafsoftware.com/api/gearleaf/v1
   const app = p.match(/^\/api\/([a-z0-9-]+)\/v1\/(activate|check)$/);
   if (app && m === 'POST') return appLicense(req, env, app[1], app[2]);
+  // Opening the base address in a browser shows that the server is up.
+  const appBase = p.match(/^\/api\/([a-z0-9-]+)\/v1(\/(activate|check))?\/?$/);
+  if (appBase && m === 'GET' && PRODUCTS[appBase[1]]) {
+    const base = url.origin + '/api/' + appBase[1] + '/v1';
+    return json({ ok: true, service: '4Leaf license server', product_id: appBase[1], license_server_url: base,
+      endpoints: { activate: 'POST ' + base + '/activate', check: 'POST ' + base + '/check' } });
+  }
   if (p === '/api/license/verify' && m === 'POST') return licenseVerify(req, env);
   if (p === '/api/license/public-key' && m === 'GET') return json({ alg: 'Ed25519', public_key: (await signingKeys(env)).publicB64 });
 
