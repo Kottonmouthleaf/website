@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout | 4Leaf Software &amp; Development</title>
+  <meta name="description" content="Get your free 4Leaf download." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/store.css?v=3" />
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/#products">Products</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/#about">About</a>
+    </nav>
+  </header>
+  <main class="page page-narrow">
+    <p class="eyebrow">Checkout</p>
+    <h1 class="section-title" id="title">Get your download</h1>
+
+    <div class="panel" id="checkout">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title" id="win-title">checkout</span><span class="badge badge-available" id="badge">Free</span></div>
+
+      <div class="panel-body" id="unavailable" hidden>
+        <h2>Not available right now</h2>
+        <p class="muted" id="unavailable-msg">This download isn't available yet. Check back soon.</p>
+        <div><a class="btn btn-ghost" href="/#products">Back to products</a></div>
+      </div>
+
+      <form class="panel-body" id="form" hidden novalidate>
+        <div class="row" style="justify-content:space-between;align-items:flex-end">
+          <div><h2 id="p-name"></h2><p class="muted small" id="p-sub"></p></div>
+          <div class="price">$0 <small>free</small></div>
+        </div>
+        <label class="field" id="plat-wrap">Platform<select id="f-platform"></select></label>
+        <div class="grid-2">
+          <label class="field">Your name (optional)<input id="f-name" autocomplete="name" maxlength="100" /></label>
+          <label class="field">Email<input id="f-email" type="email" autocomplete="email" required maxlength="200" /></label>
+        </div>
+        <div class="agree-group">
+          <label class="agree"><input type="checkbox" id="f-agree-terms" /><span>I have read and agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a>.</span></label>
+          <label class="agree"><input type="checkbox" id="f-agree-privacy" /><span>I have read and agree to the <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+        </div>
+        <div id="msg" class="notice err" hidden></div>
+        <div><button class="btn btn-primary btn-lg" type="submit" id="go" disabled>Get it free ($0) →</button></div>
+        <p class="muted small">No payment needed. We only use your email for this download and important updates about it.</p>
+      </form>
+
+      <div class="panel-body" id="done" hidden>
+        <h2>Thanks! Your download is starting</h2>
+        <p class="muted">If it doesn't start in a few seconds, use the button below.</p>
+        <div class="row"><a class="btn btn-primary" id="dl" href="#">Download now →</a><a class="btn btn-ghost" href="/patch-notes.html">See what's new</a></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
+  </footer>
+
+  <script src="/config.js"></script>
+  <script src="/products.js?v=3"></script>
+  <script src="/store.js?v=1"></script>
+  <script>
+  (function () {
+    // Free checkout. Every free or beta download on the site comes here first:
+    //   /get/?p=<product id>&platform=windows|android|ios[&v=<version>&file=<GitHub release file>]
+    // Without file=, it serves the newest version (4leafsoftware.com/download/<platform>).
+    const { api } = STORE;
+    const $ = id => document.getElementById(id);
+    const S = window.SITE || {};
+    const q = new URLSearchParams(location.search);
+    const NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
+    const TERMS_VERSION = '2026-12-15';
+    const p = (window.PRODUCTS || []).find(x => x.id === q.get('p'));
+    const version = (q.get('v') || '').slice(0, 60);
+
+    function unavailable(text) { $('unavailable').hidden = false; if (text) $('unavailable-msg').textContent = text; }
+    if (!p) return unavailable('We couldn\'t find that program. Pick one from the products page.');
+    $('title').textContent = 'Get ' + p.name;
+    $('win-title').textContent = p.id + (version ? ' ' + version : '');
+    $('badge').textContent = p.status === 'beta' ? 'Free beta' : 'Free';
+    if (p.liveSwitch && !S[p.liveSwitch]) return unavailable(p.name + ' is coming soon.');
+
+    // Only platforms switched on in config.js can be downloaded.
+    const L = p.downloads ? (S[p.downloads] || {}) : {};
+    let plats = Object.keys(NAMES).filter(k => L[k] && (k !== 'ios' || S.iosLink));
+    // A specific older file from the Patch Notes: only from this product's own release page.
+    const file = q.get('file') || '';
+    const repo = p.patchNotes && p.patchNotes.releasesRepo;
+    const fileOk = file && repo && file.toLowerCase().startsWith(('https://github.com/' + repo + '/releases/download/').toLowerCase());
+    if (file && !fileOk) return unavailable('That download link isn\'t valid. Use the buttons on the products page.');
+    if (fileOk) plats = plats.filter(k => k === q.get('platform'));
+    if (!plats.length) return unavailable(p.name + ' downloads aren\'t open to the public yet. You can apply for the beta from the products page.');
+
+    $('f-platform').innerHTML = plats.map(k => '<option value="' + k + '">' + NAMES[k] + '</option>').join('');
+    if (plats.includes(q.get('platform'))) $('f-platform').value = q.get('platform');
+    $('plat-wrap').hidden = plats.length < 2;
+    $('p-name').textContent = p.name + (version ? ' ' + version : '');
+    const setSub = () => { $('p-sub').textContent = NAMES[$('f-platform').value] + (version ? '' : ' · newest version'); };
+    setSub(); $('f-platform').addEventListener('change', setSub);
+    $('form').hidden = false;
+
+    const target = () => {
+      const k = $('f-platform').value;
+      if (fileOk) return file;
+      if (k === 'ios') return S.iosLink;
+      return '/download/' + k;
+    };
+    const emailOk = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('f-email').value.trim());
+    const agreed = () => $('f-agree-terms').checked && $('f-agree-privacy').checked;
+    const update = () => { $('go').disabled = !(emailOk() && agreed()); };
+    ['f-email', 'f-agree-terms', 'f-agree-privacy'].forEach(id => { $(id).addEventListener('input', update); $(id).addEventListener('change', update); });
+    const msg = t => { $('msg').textContent = t; $('msg').hidden = !t; };
+
+    $('form').addEventListener('submit', async e => {
+      e.preventDefault(); msg('');
+      if (!emailOk()) return msg('Enter a valid email address.');
+      if (!agreed()) return msg('Please check both boxes to agree to the Terms of Service and Privacy Policy.');
+      $('go').disabled = true;
+      try {
+        await api('/free/claim', { body: { product_id: p.id, platform: $('f-platform').value, version: version || null, email: $('f-email').value.trim(),
+          name: $('f-name').value.trim(), agree_terms: true, agree_privacy: true, terms_version: TERMS_VERSION } });
+      } catch (err) {
+        // A problem with what they typed stops here. If our server is having a moment, don't block the download.
+        if (err.status === 400) { $('go').disabled = false; return msg(err.message); }
+      }
+      const href = target();
+      $('dl').href = href;
+      if (/^https:\/\/(apps|testflight)\.apple\.com/.test(href)) { $('dl').target = '_blank'; $('dl').rel = 'noopener'; }
+      $('form').hidden = true; $('done').hidden = false;
+      if (!$('dl').target) setTimeout(() => { location.href = href; }, 600); else window.open(href, '_blank', 'noopener');
+    });
+  })();
+  </script>
+</body>
+</html>

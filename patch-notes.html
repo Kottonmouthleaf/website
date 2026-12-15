@@ -92,7 +92,6 @@
   </footer>
 
   <script src="config.js"></script>
-  <script src="/legal-gate.js?v=1"></script>
   <script src="products.js?v=3"></script>
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
@@ -255,8 +254,10 @@
               const body = cleanNotes(x.body, x.name || x.tag_name);
               const exe = (x.assets || []).find(a => /\.exe$/i.test(a.name));
               const apk = (x.assets || []).find(a => /\.apk$/i.test(a.name));
-              const links = [allowExe && exe && '<a class="btn btn-primary" href="' + exe.browser_download_url + '">Download for Windows</a>',
-                             allowApk && apk && '<a class="btn btn-ghost" href="' + apk.browser_download_url + '">Download for Android</a>'].filter(Boolean).join('');
+              // Downloads go through the free checkout (/get/) so people accept the Terms and Privacy Policy first.
+              const get = (plat, a) => '/get/?p=' + encodeURIComponent(key) + '&amp;platform=' + plat + '&amp;v=' + encodeURIComponent(x.tag_name || '') + '&amp;file=' + encodeURIComponent(a.browser_download_url);
+              const links = [allowExe && exe && '<a class="btn btn-primary" href="' + get('windows', exe) + '">Download for Windows</a>',
+                             allowApk && apk && '<a class="btn btn-ghost" href="' + get('android', apk) + '">Download for Android</a>'].filter(Boolean).join('');
               const split = splitByPlatform(x.body);
               const platforms = split ? Object.keys(split) : platformsOf(x);
               const bodies = split ? Object.fromEntries(Object.keys(split).map(k => [k, cleanNotes(split[k], x.name || x.tag_name)])) : null;

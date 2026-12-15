@@ -155,7 +155,6 @@
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="config.js"></script>
-  <script src="/legal-gate.js?v=1"></script>
   <script src="products.js?v=3"></script>
   <script>
     // Builds the product cards and filters from products.js.
@@ -179,11 +178,12 @@
           const name = NAMES[k];
           if (L[k]) {
             if (k === 'ios') {
-              return S.iosLink ? '<a class="btn btn-primary" href="' + esc(S.iosLink) + '" target="_blank" rel="noopener">Get it on iOS →</a>'
+              return S.iosLink ? '<a class="btn btn-primary" href="/get/?p=' + esc(p.id) + '&amp;platform=ios">Get it on iOS →</a>'
                                : '<a class="btn btn-primary">Get it on iOS →</a>';
             }
-            // Always the newest version, served from 4leafsoftware.com.
-            return '<a class="btn btn-primary" href="/download/' + k + '">Download for ' + name + ' →</a>';
+            // Every download goes through the free checkout (/get/), where people accept
+            // the Terms and Privacy Policy. It then serves the newest version.
+            return '<a class="btn btn-primary" href="/get/?p=' + esc(p.id) + '&amp;platform=' + k + '">Download for ' + name + ' →</a>';
           }
           if (S.betaEmail) {
             const href = 'mailto:' + S.betaEmail +

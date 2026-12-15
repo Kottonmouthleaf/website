@@ -9,5 +9,6 @@ export const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS releases ( product_id TEXT NOT NULL, version TEXT NOT NULL, file_key TEXT NOT NULL, file_name TEXT NOT NULL, size INTEGER, released_at TEXT NOT NULL, notes TEXT, sha256 TEXT, PRIMARY KEY (product_id, version) )',
   'CREATE TABLE IF NOT EXISTS pending_orders ( order_id TEXT PRIMARY KEY, product_id TEXT NOT NULL, customer_email TEXT NOT NULL, customer_name TEXT, customer_state TEXT, amount INTEGER NOT NULL, created_at TEXT NOT NULL )',
   'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS free_downloads ( id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, platform TEXT NOT NULL, version TEXT, email TEXT NOT NULL, name TEXT, terms_version TEXT, agreed_at TEXT NOT NULL, country TEXT )',
   'CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)'
 ];

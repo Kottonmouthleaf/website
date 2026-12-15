@@ -42,6 +42,7 @@ async function route(req, env, ctx) {
   if (p === '/api/subscription/create' && m === 'POST') return createSubscription(req, env);
   if (p === '/api/subscription/confirm' && m === 'POST') return confirmSubscription(req, env);
   if (p === '/api/paypal/webhook' && m === 'POST') return paypalWebhook(req, env);
+  if (p === '/api/free/claim' && m === 'POST') return freeClaim(req, env);
 
   // Programs call these. Gearleaf's "License server URL" is https://4leafsoftware.com/api/gearleaf/v1
   const app = p.match(/^\/api\/([a-z0-9-]+)\/v1\/(activate|check)$/);
@@ -73,6 +74,7 @@ async function route(req, env, ctx) {
     if (p === '/api/admin/transactions.csv' && m === 'GET') return transactionsCsv(url, env);
     if (p === '/api/admin/releases' && m === 'GET') return listReleases(env);
     if (p === '/api/admin/free-licenses' && m === 'GET') return listFreeLicenses(env);
+    if (p === '/api/admin/free-downloads' && m === 'GET') return listFreeDownloads(env);
     if (p === '/api/admin/free-licenses' && m === 'POST') return giveFreeLicense(req, env);
     if (p === '/api/admin/free-licenses/revoke' && m === 'POST') return revokeFreeLicense(req, env);
     if (p === '/api/admin/releases' && m === 'PUT') return uploadRelease(req, url, env);
@@ -690,7 +692,32 @@ async function adminStatus(env) {
   for (const id of Object.keys(PRODUCTS)) products[id] = { name: PRODUCTS[id].name, live: await isLive(env, id), lifetime_price: PRODUCTS[id].lifetimePrice, updates_price: PRODUCTS[id].updatesPrice };
   return json({ paypal, paypal_sandbox: sandbox, paypal_env: ppEnv(env), webhook: !!await setting(env, 'webhook:' + ppEnv(env)), downloads_storage: !!env.FILES, products,
     licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE COALESCE(source,'paypal') <> 'free'").first()).n,
-    free_licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE source = 'free' AND status = 'active'").first()).n });
+    free_licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE source = 'free' AND status = 'active'").first()).n,
+    free_downloads: (await env.DB.prepare('SELECT COUNT(*) AS n FROM free_downloads').first()).n });
+}
+
+// ---------- free checkout ($0) ----------
+// Every free or beta download on the site goes through /get/, where the person gives an
+// email and ticks both the Terms and Privacy boxes. This records that, then the page
+// starts the download. Nothing is charged and nothing goes to PayPal or the tax ledger.
+async function freeClaim(req, env) {
+  const b = await body(req);
+  const email = cleanEmail(b.email);
+  if (!validEmail(email)) fail(400, 'Enter a valid email address.');
+  if (b.agree_terms !== true || b.agree_privacy !== true) fail(400, 'Please agree to the Terms of Service and the Privacy Policy.');
+  const productId = String(b.product_id || '').toLowerCase();
+  if (!/^[a-z0-9-]{1,40}$/.test(productId)) fail(400, 'Unknown product');
+  const platform = String(b.platform || '').toLowerCase();
+  if (!['windows', 'android', 'ios', 'web'].includes(platform)) fail(400, 'Unknown platform');
+  const name = String(b.name || '').trim().slice(0, 100) || null;
+  const version = String(b.version || '').trim().slice(0, 60) || null;
+  await env.DB.prepare('INSERT INTO free_downloads (product_id, platform, version, email, name, terms_version, agreed_at, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(productId, platform, version, email, name, String(b.terms_version || '').slice(0, 40) || null, now(), req.headers.get('CF-IPCountry') || null).run();
+  return json({ ok: true });
+}
+async function listFreeDownloads(env) {
+  const r = await env.DB.prepare('SELECT product_id, platform, version, email, name, agreed_at, country FROM free_downloads ORDER BY id DESC LIMIT 200').all();
+  return json({ downloads: r.results || [] });
 }
 
 async function connectPaypal(env) {

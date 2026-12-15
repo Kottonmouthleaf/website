@@ -79,6 +79,11 @@
         <h3>Free codes given</h3>
         <div class="table-wrap"><table class="data"><thead><tr><th>Code</th><th>Who</th><th>Updates until</th><th>PCs</th><th>Status</th><th></th></tr></thead><tbody id="free"></tbody></table></div>
       </div></div>
+      <div class="panel"><div class="panel-body">
+        <h2>Free downloads</h2>
+        <p class="muted small">Everyone who went through the free checkout and accepted the Terms and Privacy Policy before downloading. Newest 200.</p>
+        <div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Program</th><th>Who</th><th>Country</th></tr></thead><tbody id="freedl"></tbody></table></div>
+      </div></div>
     </div>
   </main>
   <script src="/store.js?v=1"></script>
@@ -113,11 +118,14 @@
       $('admin').hidden = false;
       const row = (k, v) => '<tr><td>' + esc(k) + '</td><td>' + v + '</td></tr>';
       $('status').innerHTML = row('PayPal', esc(s.paypal) + ' (' + esc(s.paypal_env) + ')') + row('PayPal payment alerts', s.webhook ? 'connected' : 'not connected yet') +
-        row('Download storage', s.downloads_storage ? 'ready' : 'not set up yet') + row('Licenses sold', s.licenses) + row('Free codes given', s.free_licenses || 0) +
+        row('Download storage', s.downloads_storage ? 'ready' : 'not set up yet') + row('Licenses sold', s.licenses) + row('Free codes given', s.free_licenses || 0) + row('Free downloads (Terms accepted)', s.free_downloads || 0) +
         Object.entries(s.products).map(([id, p]) => row(p.name, (p.live ? '<b class="accent">LIVE</b>' : 'Coming soon (switched off)') + ' · $' + esc(p.lifetime_price) + ' + $' + esc(p.updates_price) + ' updates')).join('');
       $('f-product').innerHTML = $('r-product').innerHTML = Object.entries(s.products).map(([id, p]) => '<option value="' + esc(id) + '">' + esc(p.name) + '</option>').join('');
       const r = await adminApi('/admin/releases');
       $('releases').innerHTML = r.releases.map(x => '<tr><td>' + esc(x.product_id) + '</td><td class="mono">' + esc(x.version) + '</td><td>' + esc(x.file_name) + ' <span class="muted small">' + esc(size(x.size)) + '</span></td><td>' + esc(date(x.released_at)) + '</td></tr>').join('') || '<tr><td colspan="4" class="muted">None yet</td></tr>';
+      const fd = await adminApi('/admin/free-downloads');
+      $('freedl').innerHTML = fd.downloads.map(x => '<tr><td>' + esc(date(x.agreed_at)) + '</td><td>' + esc(x.product_id) + ' <span class="muted small">' + esc(x.platform) + (x.version ? ' ' + esc(x.version) : '') + '</span></td><td>' +
+        esc(x.name || '') + ' <span class="muted small">' + esc(x.email) + '</span></td><td>' + esc(x.country || '') + '</td></tr>').join('') || '<tr><td colspan="4" class="muted">None yet</td></tr>';
       const fl = await adminApi('/admin/free-licenses');
       const until = x => new Date(x.updates_until).getUTCFullYear() > new Date().getUTCFullYear() + 50 ? 'Forever' : x.updates_until <= x.purchased_at ? 'No updates' : esc(date(x.updates_until));
       $('free').innerHTML = fl.licenses.map(x => '<tr><td class="mono">' + esc(x.license_key) + '</td><td>' + esc(x.customer_name || '') + ' <span class="muted small">' + esc(x.customer_email) + '</span>' +
