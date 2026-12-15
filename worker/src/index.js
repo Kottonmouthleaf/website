@@ -131,8 +131,10 @@ async function paypalCreds(env) {
   const pick = re => { for (const k of Object.keys(o)) if (re.test(k) && typeof o[k] === 'string') return o[k]; };
   const id = pick(/^client[_-]?id$/i) || pick(/^id$/i) || pick(/client/i);
   const secret = pick(/^(client[_-]?)?secret$/i) || pick(/secret/i);
-  if (!id || !secret) fail(503, 'PayPal keys could not be read.');
-  return { id, secret };
+  // Names only (never values), so a failed sign-in can be explained.
+  const fields = Object.keys(o).map(k => k + ':' + typeof o[k] + (typeof o[k] === 'string' ? '(' + o[k].length + ')' : '')).join(', ');
+  if (!id || !secret) fail(503, 'PayPal keys could not be read. Saved fields: ' + fields);
+  return { id: id.trim(), secret: secret.trim(), fields };
 }
 
 let tokenCache = { token: '', exp: 0, env: '' };
@@ -143,7 +145,10 @@ async function paypalToken(env) {
     method: 'POST', body: 'grant_type=client_credentials',
     headers: { Authorization: 'Basic ' + btoa(c.id + ':' + c.secret), 'Content-Type': 'application/x-www-form-urlencoded' }
   });
-  if (!r.ok) fail(503, 'Could not sign in to PayPal.');
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    fail(503, `Could not sign in to PayPal (${ppEnv(env)}): ${e.error || r.status}${e.error_description ? ' – ' + e.error_description : ''}. Saved fields: ${c.fields || 'worker secrets'}`);
+  }
   const j = await r.json();
   tokenCache = { token: j.access_token, exp: Date.now() + j.expires_in * 1000, env: ppEnv(env) };
   return j.access_token;
@@ -669,9 +674,11 @@ async function requireAdmin(req, env) {
 async function adminStatus(env) {
   let paypal = 'not connected';
   try { await paypalToken(env); paypal = 'connected'; } catch (e) { paypal = e.message; }
+  let sandbox = 'not checked';
+  try { await paypalToken({ ...env, PAYPAL_ENV: 'sandbox' }); sandbox = 'sandbox keys work'; } catch (e) { sandbox = e.message; }
   const products = {};
   for (const id of Object.keys(PRODUCTS)) products[id] = { name: PRODUCTS[id].name, live: await isLive(env, id), lifetime_price: PRODUCTS[id].lifetimePrice, updates_price: PRODUCTS[id].updatesPrice };
-  return json({ paypal, paypal_env: ppEnv(env), webhook: !!await setting(env, 'webhook:' + ppEnv(env)), downloads_storage: !!env.FILES, products,
+  return json({ paypal, paypal_sandbox: sandbox, paypal_env: ppEnv(env), webhook: !!await setting(env, 'webhook:' + ppEnv(env)), downloads_storage: !!env.FILES, products,
     licenses: (await env.DB.prepare('SELECT COUNT(*) AS n FROM licenses').first()).n });
 }
 
