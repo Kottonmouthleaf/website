@@ -25,3 +25,8 @@ binding = "FILES"
 bucket_name = "fourleaf-downloads"
 
 # Owner password is a secret set in Cloudflare, never here: ADMIN_PASSWORD
+
+# Ringside (/ringside) secrets, also set in Cloudflare, never here:
+#   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET
+#   optional: RINGSIDE_ADMIN_PASSWORD, GH_DISPATCH_TOKEN, GH_REPO, GH_REF
+# See RINGSIDE_SETUP.md.

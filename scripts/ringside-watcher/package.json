@@ -1,0 +1,13 @@
+{
+  "name": "ringside-watcher",
+  "private": true,
+  "type": "module",
+  "description": "Listens to TikTok LIVE PK battles for scheduled Ringside matches and reports scores to /api/cron-scores.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node watch.mjs"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "2.6.0"
+  }
+}
