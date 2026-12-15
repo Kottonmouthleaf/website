@@ -109,7 +109,6 @@
   (function () {
     // Talks straight to the Leafious server. Every request is signed with the owner key
     // in this tab (Ed25519), exactly like the owner panel in the app did.
-    const API = 'https://api.4leafsoftware.com';
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const b64e = u8 => { let s = ''; for (const b of new Uint8Array(u8)) s += String.fromCharCode(b); return btoa(s); };
@@ -159,7 +158,7 @@
 
     async function call(action, data, key = ownerKey) {
       const raw = JSON.stringify({ action, ts: new Date().toISOString(), data: data || {} });
-      const r = await fetch(API + '/v1/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Signature': await sign(key, utf8(raw)) }, body: raw });
+      const r = await fetch('/api/leafious/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Signature': await sign(key, utf8(raw)) }, body: raw });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { const e = new Error(j.error || ('Error ' + r.status)); e.status = r.status; throw e; }
       return j;
