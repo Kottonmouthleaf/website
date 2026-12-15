@@ -92,3 +92,4 @@ table.data tr.total td { font-weight: 700; color: var(--text); border-top: 2px s
 .agree a { color: var(--neon); }
 .footer-copy .legal-links a { color: var(--muted); margin-left: 16px; }
 .footer-copy .legal-links a:hover { color: var(--neon); }
+.agree-group { display: flex; flex-direction: column; gap: 8px; }
