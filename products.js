@@ -42,7 +42,7 @@ window.PRODUCTS = [
     trial: { badge: 'Free trial', text: 'Free 3-day trial, then $9.99 a month or $99 a year.' },
     summary: 'An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more.',
     downloads: 'leafious',
-    video: { src: 'assets/videos/leafious-intro.mp4', poster: 'assets/videos/leafious-intro.jpg', length: '0:44', tall: true },
+    video: { src: 'assets/videos/leafious-intro-2026.mp4', poster: 'assets/videos/leafious-intro-2026.jpg', length: '1:02', tall: true },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md', platforms: true }
   },
   {
