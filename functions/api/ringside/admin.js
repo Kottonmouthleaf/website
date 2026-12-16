@@ -9,13 +9,15 @@
 //
 // A code keeps working (and the person stays signed in) until the owner
 // turns it off or removes it. Only the owner (4Leaf Admin app) can manage codes.
+// Each code belongs to ONE agency and can only see and manage that agency's
+// roster (AGENCY_ACTIONS). Everything else is owner-only.
 
 import {
   LEAGUES, json, fail, errorResponse, readJson, normHandle, cleanText,
   hashPin, randomCode, sha256, timingSafeEqual, supabase, eq,
 } from './_lib.js';
 
-const MASTER_ONLY = new Set(['create_code', 'list_codes', 'set_code_active', 'delete_code']);
+const AGENCY_ACTIONS = new Set(['login', 'agency_overview', 'agency_review_member', 'agency_remove_member', 'agency_new_join_code']);
 
 export async function onRequestPost({ request, env }) {
   try {
@@ -27,11 +29,11 @@ export async function onRequestPost({ request, env }) {
     const body = await readJson(request);
     const handler = ACTIONS[body.action];
     if (!handler) fail(400, 'BAD_ACTION', 'Unknown admin action.');
-    if (MASTER_ONLY.has(body.action) && who.kind !== 'master') {
-      fail(403, 'MASTER_ONLY', 'Only the owner can manage access codes (in 4Leaf Admin).');
+    if (who.kind !== 'master' && !AGENCY_ACTIONS.has(body.action)) {
+      fail(403, 'OWNER_ONLY', 'Your access code can only manage your own agency.');
     }
     const result = await handler({ body, db, who });
-    if (!['overview', 'login', 'list_codes'].includes(body.action)) {
+    if (!['overview', 'login', 'list_codes', 'agency_overview'].includes(body.action)) {
       await db.insert('rs_admin_log', {
         action: body.action,
         target: String(body.id || body.match_id || body.handle || ''),
@@ -57,12 +59,15 @@ async function authenticate(request, env, db) {
   }
   const code = normCode(request.headers.get('x-ringside-admin-code'));
   if (code) {
-    const [row] = await db.select('rs_admin_codes', `code_hash=${eq(await sha256(code))}&select=id,label,active,last_used_at`);
+    const [row] = await db.select('rs_admin_codes', `code_hash=${eq(await sha256(code))}&select=id,label,active,last_used_at,agency_id`);
+    if (row && row.active && !row.agency_id) {
+      fail(403, 'NO_AGENCY', 'This access code is not linked to an agency. Ask the owner for a new one.');
+    }
     if (row && row.active) {
       if (!row.last_used_at || Date.now() - Date.parse(row.last_used_at) > 3600_000) {
         await db.update('rs_admin_codes', `id=${eq(row.id)}`, { last_used_at: new Date().toISOString() });
       }
-      return { kind: 'code', label: row.label || `code ${row.id.slice(0, 8)}`, codeId: row.id };
+      return { kind: 'code', label: row.label || `code ${row.id.slice(0, 8)}`, codeId: row.id, agencyId: row.agency_id };
     }
     await slow();
     fail(401, row ? 'CODE_OFF' : 'BAD_CODE', row ? 'This access code has been turned off.' : 'That access code is not valid.');
@@ -79,6 +84,12 @@ function redact(body) {
   return rest;
 }
 
+function myAgency(who) {
+  if (!who.agencyId && who.kind !== 'master') fail(403, 'NO_AGENCY', 'This access code is not linked to an agency.');
+  if (who.kind === 'master') fail(400, 'OWNER', 'These actions are for agency access codes.');
+  return who.agencyId;
+}
+
 const UUID = /^[0-9a-f-]{36}$/i;
 function id(v) {
   if (!UUID.test(String(v || ''))) fail(400, 'BAD_ID', 'Bad id.');
@@ -91,18 +102,63 @@ function int(v, name) {
 }
 
 const ACTIONS = {
-  async login({ who }) {
-    return { role: who.kind, label: who.label };
+  async login({ who, db }) {
+    if (who.kind !== 'code') return { role: who.kind, label: who.label };
+    const [a] = await db.select('rs_agencies', `id=${eq(who.agencyId)}&select=name,tag,status`);
+    return { role: 'agency', label: who.label, agency: a || null };
+  },
+
+  // ---------------------------------------------------------- one agency (access codes)
+  async agency_overview({ who, db }) {
+    const agencyId = myAgency(who);
+    const [agency] = await db.select('rs_agencies', `id=${eq(agencyId)}&select=id,name,tag,lead_handle,status,join_code,contact_link`);
+    if (!agency) fail(404, 'NOT_FOUND', 'Your agency was not found.');
+    const members = await db.select('rs_agency_members',
+      `agency_id=${eq(agencyId)}&select=profile_id,role,status,requested_at,approved_at,rs_profiles(handle,display_name,league)&order=requested_at.asc`);
+    const matches = await db.select('rs_matches',
+      `or=(side_a_agency_id.eq.${agencyId},side_b_agency_id.eq.${agencyId})&select=id,side_a_handle,side_b_handle,format,league,status,start_at,score_a,score_b,winner_side&order=start_at.desc&limit=50`);
+    return { agency, members, matches };
+  },
+
+  async agency_review_member({ body, db, who }) {
+    const agencyId = myAgency(who);
+    const target = id(body.profile_id);
+    if (body.decision === 'approve') {
+      const other = await db.select('rs_agency_members', `profile_id=${eq(target)}&status=eq.approved&select=agency_id`);
+      if (other.length) fail(409, 'IN_AGENCY', 'That creator is already on another roster.');
+      const rows = await db.update('rs_agency_members', `agency_id=${eq(agencyId)}&profile_id=${eq(target)}&status=eq.pending`,
+        { status: 'approved', approved_at: new Date().toISOString() });
+      if (!rows.length) fail(404, 'NOT_FOUND', 'Request not found.');
+      return { message: 'Approved.' };
+    }
+    await db.remove('rs_agency_members', `agency_id=${eq(agencyId)}&profile_id=${eq(target)}&status=eq.pending`);
+    return { message: 'Request declined.' };
+  },
+
+  async agency_remove_member({ body, db, who }) {
+    const agencyId = myAgency(who);
+    const rows = await db.remove('rs_agency_members', `agency_id=${eq(agencyId)}&profile_id=${eq(id(body.profile_id))}&role=eq.member`);
+    if (!rows.length) fail(404, 'NOT_FOUND', 'Member not found (the lead can only be changed by the owner).');
+    return { message: 'Removed from your roster.' };
+  },
+
+  async agency_new_join_code({ db, who }) {
+    const [a] = await db.update('rs_agencies', `id=${eq(myAgency(who))}`, { join_code: randomCode(8) });
+    return { agency: a, message: 'New join code made. The old one stops working.' };
   },
 
   // ---------------------------------------------------------- access codes (master key only)
   async create_code({ body, db }) {
+    const agencyId = id(body.agency_id);
+    const [ag] = await db.select('rs_agencies', `id=${eq(agencyId)}&status=eq.approved&select=id,name`);
+    if (!ag) fail(400, 'BAD_AGENCY', 'Pick an approved agency for this code.');
     const raw = randomCode(12);
     const code = `RS-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8)}`;
     const [row] = await db.insert('rs_admin_codes', {
       label: cleanText(body.label, 60),
       code_hash: await sha256(normCode(code)),
       code_hint: raw.slice(-4),
+      agency_id: agencyId,
     });
     // The full code is only ever shown here. Only its hash is stored.
     return { code, id: row.id, label: row.label, created_at: row.created_at };
@@ -110,7 +166,7 @@ const ACTIONS = {
 
   async list_codes({ db }) {
     const codes = await db.select('rs_admin_codes',
-      'select=id,label,code_hint,active,created_at,last_used_at,disabled_at&order=created_at.desc');
+      'select=id,label,code_hint,active,created_at,last_used_at,disabled_at,agency_id,rs_agencies(name,tag)&order=created_at.desc');
     return { codes };
   },
 

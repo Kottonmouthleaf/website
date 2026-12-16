@@ -26,68 +26,32 @@
   </header>
 
   <main class="rs-main">
-    <div class="rs-hero"><div><h1>Ring<span>side</span> Admin</h1><p>Approvals, overrides and disputes</p></div>
-      <button class="rs-btn small ghost rs-hidden" id="lockBtn">Lock</button></div>
+    <div class="rs-hero"><div><h1>Ring<span>side</span> Agency</h1><p id="agencyTitle">Manage your agency's roster</p></div>
+      <button class="rs-btn small ghost rs-hidden" id="lockBtn">Sign out</button></div>
 
     <form id="loginForm" class="rs-card" style="max-width:420px">
       <label class="rs-field"><span>Access code</span>
         <input class="rs-input rs-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RS-XXXX-XXXX-XXXX" required></label>
-      <p class="rs-hint">You only enter it once on this device. It keeps working until it's turned off.</p>
+      <p class="rs-hint">Your code comes from 4Leaf once your agency is approved. You only enter it once on this device.</p>
       <p class="rs-error" id="loginErr"></p>
       <button class="rs-btn primary block">Sign in</button>
     </form>
 
     <div id="adminApp" class="rs-hidden">
-      <div id="codesSection" class="rs-hidden">
-        <div class="rs-section-title"><h2>Access Codes</h2></div>
-        <div class="rs-card">
-          <form id="codeForm" class="rs-row">
-            <input class="rs-input" name="label" placeholder="Who is it for? e.g. Mod - Jess" maxlength="60" style="max-width:280px">
-            <button class="rs-btn small primary">Generate code</button>
-          </form>
-          <div id="newCode" class="rs-hidden" style="margin-top:12px"></div>
-          <div id="codeList" style="margin-top:12px;overflow-x:auto"></div>
-        </div>
-      </div>
+      <div class="rs-section-title"><h2>Join code</h2><button class="rs-btn small" id="reloadBtn">Reload</button></div>
+      <div class="rs-card" id="joinBox"></div>
 
-      <div class="rs-section-title"><h2>Pending Agency Applications</h2><button class="rs-btn small" id="reloadBtn">Reload</button></div>
+      <div class="rs-section-title"><h2>Waiting to join</h2></div>
       <div id="pendingList" class="rs-list"></div>
 
-      <div class="rs-section-title"><h2>Matches</h2>
-        <select class="rs-select" id="matchFilter" style="width:auto">
-          <option value="active">Active / disputed</option>
-          <option value="finished">Finished</option>
-          <option value="all">All</option>
-        </select></div>
+      <div class="rs-section-title"><h2>Roster</h2></div>
+      <div id="rosterList"></div>
+
+      <div class="rs-section-title"><h2>Your agency's matches</h2></div>
       <div id="matchList"></div>
-
-      <div class="rs-section-title"><h2>Agencies</h2></div>
-      <div id="agencyTable"></div>
-
-      <div class="rs-section-title"><h2>Creator Tools</h2></div>
-      <div class="rs-card">
-        <form id="pinForm" class="rs-row" style="margin-bottom:10px">
-          <input class="rs-input" name="handle" placeholder="@handle" style="max-width:200px" required>
-          <input class="rs-input" name="pin" placeholder="new 4-digit PIN" inputmode="numeric" maxlength="4" style="max-width:160px" required>
-          <button class="rs-btn small">Reset PIN</button>
-        </form>
-        <form id="leagueForm" class="rs-row" style="margin-bottom:10px">
-          <input class="rs-input" name="handle" placeholder="@handle" style="max-width:200px" required>
-          <select class="rs-select" name="league" style="max-width:100px"><option>A</option><option>B</option><option>C</option><option>D</option></select>
-          <button class="rs-btn small">Set League</button>
-        </form>
-        <form id="deleteForm" class="rs-row">
-          <input class="rs-input" name="handle" placeholder="@handle" style="max-width:200px" required>
-          <button class="rs-btn small danger">Delete Profile</button>
-          <span class="rs-hint">Frees a handle someone claimed by mistake. Deletes their matches too.</span>
-        </form>
-      </div>
-
-      <div class="rs-section-title"><h2>Score Watcher</h2></div>
-      <div class="rs-card" id="watcherBox"></div>
     </div>
   </main>
 
-  <script type="module" src="/ringside/admin/admin.js"></script>
+  <script type="module" src="/ringside/admin/admin.js?v=2"></script>
 </body>
 </html>
