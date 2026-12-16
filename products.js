@@ -54,6 +54,7 @@ window.PRODUCTS = [
     platforms: ['Web'],
     summary: 'The TikTok & TikTok LIVE strategy book. Practical, tested playbooks for growing your audience, running better LIVEs and turning viewers into a community.',
     link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' },
+    video: { src: 'assets/videos/codex-intro.mp4', poster: 'assets/videos/codex-intro.jpg', length: '0:50', tall: true },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md' }
   },
   {
@@ -94,6 +95,7 @@ window.PRODUCTS = [
     category: 'AI & automation',
     status: 'soon',
     summary: 'A personal AI co-pilot built for hands-free voice control, desktop automation and real-time OBS scene and graphic direction, without cloud lock-in.',
+    video: { src: 'assets/videos/chip-intro.mp4', poster: 'assets/videos/chip-intro.jpg', length: '1:12' },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/chip-updates', file: 'patch-notes/chip.md', noDownloads: true }
   }
 ];
