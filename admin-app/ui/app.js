@@ -533,6 +533,7 @@
     await local('/local/forget', { json: { what: 'all' } }); render();
   };
   setInterval(() => local('/local/ping').catch(() => {}), 20000);
+  window.addEventListener('pagehide', () => { fetch('/local/bye', { method: 'POST', keepalive: true, headers: { 'X-4Leaf': window.LOCAL_SECRET } }).catch(() => {}); });
   window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== current) go(h); });
 
   (async () => {

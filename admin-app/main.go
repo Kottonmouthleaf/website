@@ -617,6 +617,16 @@ func main() {
 	api("/local/state", "GET", handleState)
 	api("/local/ping", "", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]bool{"ok": true}) })
 	api("/local/forget", "POST", handleForget)
+	// The window says goodbye when it closes; quit unless it comes back (a reload).
+	api("/local/bye", "POST", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]bool{"ok": true})
+		go func() {
+			time.Sleep(4 * time.Second)
+			if time.Since(lastPing) > 3*time.Second {
+				os.Exit(0)
+			}
+		}()
+	})
 	api("/local/open", "POST", handleOpen)
 	api("/local/site/", "GET", handleSite)
 	api("/local/store-login", "POST", handleStoreLogin)
