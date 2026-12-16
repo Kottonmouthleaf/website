@@ -105,6 +105,7 @@
             <label class="field">Email for your license<input id="f-email" type="email" autocomplete="email" required maxlength="200" /></label>
           </div>
           <label class="field">State<select id="f-state" required><option value="">Choose your state</option></select></label>
+          <p class="muted small" id="f-tax" hidden></p>
           <p class="muted small">Your license key and download link appear right after payment. Use this email to sign in to your account later.</p>
           <p class="muted small">This is a <b>one-time payment</b> that never renews. New versions need the separate, optional Updates &amp; Priority Support plan, which you can add later from your account. Digital sales are generally final; see the <a href="/terms/#sales">refund terms</a>.</p>
           <label class="agree"><input type="checkbox" id="f-agree-terms" /><span>I have read and agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a>.</span></label>
@@ -163,6 +164,14 @@
     const fields = () => ({ product_id: PRODUCT, name: $('f-name').value.trim(), email: $('f-email').value.trim(), state: $('f-state').value });
     const agreed = () => $('f-agree-terms').checked && $('f-agree-privacy').checked;
     const valid = () => { const f = fields(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) && f.state && agreed(); };
+    // Illinois buyers pay Illinois sales tax (4Leaf is in Illinois). Shown before paying.
+    const showTax = () => {
+      const t = cfg.sales_tax, st = $('f-state').value, on = !!(t && st === t.state);
+      $('f-tax').hidden = !on;
+      if (on) { const price = Number(p.lifetime_price), tax = Math.round(price * Number(t.rate)) / 100;
+        $('f-tax').innerHTML = 'Illinois sales tax (' + esc(t.rate) + '%): <b>$' + tax.toFixed(2) + '</b>. Total today: <b>$' + (price + tax).toFixed(2) + '</b>.'; }
+    };
+    $('f-state').addEventListener('change', showTax);
 
     try {
       const paypal = await loadPayPal(cfg.paypal_client_id, { intent: 'capture' });

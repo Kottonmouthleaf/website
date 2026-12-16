@@ -86,3 +86,18 @@ CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL
 
 -- Proof that a subscriber agreed to the Terms, Privacy Policy and automatic renewal (keep 3+ years).
 CREATE TABLE IF NOT EXISTS consents ( id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, plan TEXT, price TEXT, currency TEXT, billing_interval TEXT, subscription_id TEXT, license_key TEXT, device TEXT, email TEXT, terms_version TEXT, disclosure TEXT, agreed_at TEXT NOT NULL, country TEXT );
+
+-- Tax & Compliance (Dec 2026) ------------------------------------------------
+-- Ledger columns added by the server's migration list: transactions.source (store | leafious |
+-- backfill | manual), subscription_id, customer_country, sales_tax (cents, included in gross),
+-- refunded_amount, reconciled_at, note. product_id is the program tag on every row.
+
+-- Everything PayPal says happened on the account (Transaction Search), for the 1099-K check.
+CREATE TABLE IF NOT EXISTS paypal_activity ( transaction_id TEXT PRIMARY KEY, date TEXT NOT NULL, event_code TEXT, gross INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, currency TEXT, status TEXT, reference_id TEXT, payer_email TEXT, item TEXT, matched INTEGER NOT NULL DEFAULT 0 );
+CREATE INDEX IF NOT EXISTS paypal_activity_date ON paypal_activity(date);
+
+-- The owner's filing checklist (estimated payments, Illinois returns, Schedule C ...).
+CREATE TABLE IF NOT EXISTS tax_filings ( id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, form TEXT NOT NULL, due_date TEXT, status TEXT NOT NULL DEFAULT 'todo', filed_at TEXT, amount INTEGER, note TEXT, UNIQUE (period, form) );
+
+-- PayPal disputes and chargebacks (money on hold until they close).
+CREATE TABLE IF NOT EXISTS disputes ( id TEXT PRIMARY KEY, created TEXT, updated TEXT, status TEXT, reason TEXT, amount INTEGER, currency TEXT, transaction_id TEXT, product_id TEXT, outcome TEXT );

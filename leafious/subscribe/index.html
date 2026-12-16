@@ -71,7 +71,12 @@
     const esc = STORE.esc;
     const sym = c => ({ USD: '$', CAD: '$', AUD: '$', EUR: '€', GBP: '£' }[c] || (c + ' '));
     const per = i => i === 'year' ? 'year' : i === 'month' ? 'month' : i;
-    let plans = [], info = null;
+    let plans = [], info = null, salesTax = null;
+    // Illinois buyers pay Illinois sales tax (4Leaf is in Illinois); it's added on top of the plan price.
+    const stateSel = () => (document.getElementById('f-state') || {}).value || '';
+    const taxRate = () => salesTax && stateSel() === salesTax.state ? Number(salesTax.rate) : 0;
+    const taxOf = p => Math.round(Number(p.price) * taxRate()) / 100;
+    const withTax = p => (Number(p.price) + taxOf(p)).toFixed(2);
     const plan = () => plans.find(p => p.id === chosen);
     const S = window.SITE || {}, MAIL = esc(S.contactEmail || S.betaEmail || '');
     const emailUs = MAIL ? 'email <a href="mailto:' + MAIL + '">' + MAIL + '</a>' : 'email us';
@@ -80,7 +85,9 @@
     function disclosure() {
       const p = plan(); if (!p) return '';
       const price = esc(sym(p.currency) + p.price);
-      return '<b>' + esc(p.name) + ' plan: ' + price + ' charged today</b> through PayPal (plus any sales tax), then <b>' + price + ' every ' + esc(per(p.interval)) +
+      const tax = taxOf(p), shown = tax ? esc(sym(p.currency) + withTax(p)) : price;
+      const taxNote = tax ? ' (' + price + ' plus ' + esc(sym(p.currency) + tax.toFixed(2)) + ' Illinois sales tax)' : '';
+      return '<b>' + esc(p.name) + ' plan: ' + shown + ' charged today</b>' + taxNote + ' through PayPal, then <b>' + shown + ' every ' + esc(per(p.interval)) +
         ' until you cancel.</b> It renews automatically. Cancel anytime, online: in PayPal go to Settings &rarr; Payments &rarr; Manage automatic payments, or ' + emailUs + '. Cancelling stops the next charge, and you keep Leafious until the end of the ' + esc(per(p.interval)) + ' you paid for.' +
         (p.interval === 'year' ? ' We&rsquo;ll email you a reminder 30 to 60 days before each yearly renewal.' : '');
     }
@@ -90,6 +97,7 @@
       catch (e) { main.innerHTML = box('Can&rsquo;t load the plans right now. Please try again in a minute.'); return; }
       plans = (info.plans || []).filter(p => p.paypalPlanId);
       if (!info.clientId || !plans.length) { main.innerHTML = box('Subscriptions aren&rsquo;t open yet. Check back soon!'); return; }
+      try { const c = await (await fetch('/api/store/config')).json(); salesTax = c.sales_tax || null; } catch (e) { salesTax = null; }
       if (info.env === 'sandbox') document.getElementById('testtag').innerHTML = '<p><span class="test">TEST MODE · no real money</span></p>';
       if (!plan()) chosen = plans[0].id;
 
@@ -97,6 +105,8 @@
         '<button type="button" class="plan" data-id="' + esc(p.id) + '"><div class="pname">' + esc(p.name) + '</div>' +
         '<div class="pprice">' + esc(sym(p.currency) + p.price) + '</div><div class="pper">per ' + esc(per(p.interval)) + ', renews automatically</div>' +
         (p.note ? '<div class="pnote">' + esc(p.note) + '</div>' : '') + '</button>').join('') + '</div>' +
+        '<label class="field" style="max-width:420px">Where do you live?<select id="f-state"><option value="">Choose your state</option>' +
+        STORE.STATES.map(s => '<option>' + esc(s) + '</option>').join('') + '</select></label>' +
         '<div class="disclose" id="disclose"></div>' +
         '<div class="agree-group">' +
         '<label class="agree"><input type="checkbox" class="ok" /><span>I have read and agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a>.</span></label>' +
@@ -107,7 +117,7 @@
         '<p class="muted small">Payments are handled securely by PayPal. You don&rsquo;t need a PayPal account to pay by card. See the <a href="/terms/#sales">subscription terms</a>.</p>';
 
       const boxes = [...main.querySelectorAll('.ok')];
-      const agreed = () => boxes.every(b => b.checked);
+      const agreed = () => boxes.every(b => b.checked) && !!stateSel();
       const err = t => { const e = document.getElementById('err'); e.textContent = t || ''; e.hidden = !t; };
       let setButtons = () => {};
       const pick = id => {
@@ -115,11 +125,13 @@
         main.querySelectorAll('.plan').forEach(el => el.classList.toggle('on', el.dataset.id === id));
         document.getElementById('disclose').innerHTML = disclosure();
         const p = plan();
-        document.getElementById('renew-text').innerHTML = 'I understand this plan <b>renews automatically</b> and PayPal will charge ' + esc(sym(p.currency) + p.price) + ' every ' + esc(per(p.interval)) + ' until I cancel.';
+        document.getElementById('renew-text').innerHTML = 'I understand this plan <b>renews automatically</b> and PayPal will charge ' + esc(sym(p.currency) + withTax(p)) + ' every ' + esc(per(p.interval)) + ' until I cancel.';
         // Changing the plan changes what they agree to, so they tick the renewal box again.
         document.getElementById('ok-renew').checked = false; setButtons();
       };
       main.querySelectorAll('.plan').forEach(el => el.onclick = () => pick(el.dataset.id));
+      // A different state can change the price (Illinois tax), so the renewal box is ticked again.
+      document.getElementById('f-state').addEventListener('change', () => pick(chosen));
       pick(chosen);
 
       const s = document.createElement('script');
@@ -127,10 +139,12 @@
       s.onload = () => paypal.Buttons({
         style: { shape: 'rect', color: 'gold', layout: 'vertical', label: 'subscribe' },
         onInit: (d, actions) => { setButtons = () => agreed() ? actions.enable() : actions.disable(); setButtons(); boxes.forEach(b => b.addEventListener('change', setButtons)); },
-        onClick: () => { if (!agreed()) err('Please tick all three boxes first.'); else err(''); },
+        onClick: () => { if (!stateSel()) err('Please choose where you live first.'); else if (!agreed()) err('Please tick all three boxes first.'); else err(''); },
         createSubscription: (d, actions) => {
           if (!agreed()) throw new Error('Agree to the terms first.');
-          return actions.subscription.create({ plan_id: plan().paypalPlanId, custom_id: device || '' });
+          const rate = taxRate();
+          return actions.subscription.create({ plan_id: plan().paypalPlanId, custom_id: device || '',
+            ...(rate ? { plan: { taxes: { percentage: String(rate), inclusive: false } } } : {}) });
         },
         onApprove: d => { saveConsent(d.subscriptionID); confirmSub(d.subscriptionID, info.env, 0); },
         onError: () => err('Something went wrong with PayPal. Please try again.')
@@ -144,7 +158,7 @@
       const p = plan() || {};
       fetch('/api/consent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
         body: JSON.stringify({ product_id: 'leafious', plan: p.id, price: p.price, currency: p.currency, interval: p.interval, subscription_id: subId,
-          device, terms_version: TERMS_VERSION, agree_terms: true, agree_privacy: true, agree_renewal: true, disclosure: document.getElementById('disclose').textContent }) }).catch(() => {});
+          device, state: stateSel(), terms_version: TERMS_VERSION, agree_terms: true, agree_privacy: true, agree_renewal: true, disclosure: document.getElementById('disclose').textContent }) }).catch(() => {});
     }
 
     async function confirmSub(subId, env, tries) {

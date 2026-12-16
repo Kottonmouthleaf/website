@@ -11,5 +11,9 @@ export const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS consents ( id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, plan TEXT, price TEXT, currency TEXT, billing_interval TEXT, subscription_id TEXT, license_key TEXT, device TEXT, email TEXT, terms_version TEXT, disclosure TEXT, agreed_at TEXT NOT NULL, country TEXT )',
   'CREATE TABLE IF NOT EXISTS free_downloads ( id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, platform TEXT NOT NULL, version TEXT, email TEXT NOT NULL, name TEXT, terms_version TEXT, agreed_at TEXT NOT NULL, country TEXT )',
-  'CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)'
+  'CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS paypal_activity ( transaction_id TEXT PRIMARY KEY, date TEXT NOT NULL, event_code TEXT, gross INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, currency TEXT, status TEXT, reference_id TEXT, payer_email TEXT, item TEXT, matched INTEGER NOT NULL DEFAULT 0 )',
+  'CREATE INDEX IF NOT EXISTS paypal_activity_date ON paypal_activity(date)',
+  "CREATE TABLE IF NOT EXISTS tax_filings ( id INTEGER PRIMARY KEY AUTOINCREMENT, period TEXT NOT NULL, form TEXT NOT NULL, due_date TEXT, status TEXT NOT NULL DEFAULT 'todo', filed_at TEXT, amount INTEGER, note TEXT, UNIQUE (period, form) )",
+  'CREATE TABLE IF NOT EXISTS disputes ( id TEXT PRIMARY KEY, created TEXT, updated TEXT, status TEXT, reason TEXT, amount INTEGER, currency TEXT, transaction_id TEXT, product_id TEXT, outcome TEXT )'
 ];

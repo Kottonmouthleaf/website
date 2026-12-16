@@ -2,6 +2,7 @@
 // Runs at 4leafsoftware.com/api/* as a Cloudflare Pages Function (see /functions/api).
 import { PRODUCTS } from './products.js';
 import { SCHEMA } from './schema.js';
+import { HOME, PROGRAM_NAMES, NEXUS, NEXUS_NOTES, WATCH_AT, FORM_1099K, IRS_PERIODS, SCHEDULE_C } from './tax-rules.js';
 
 const SITE = 'https://4leafsoftware.com';
 const BRAND = '4Leaf Software & Development';
@@ -25,7 +26,14 @@ export default {
 
 let schemaReady = false;
 // Changes to tables that already exist. Each one fails harmlessly once it's done.
-const MIGRATIONS = ['ALTER TABLE releases ADD COLUMN sha256 TEXT', 'ALTER TABLE licenses ADD COLUMN source TEXT', 'ALTER TABLE licenses ADD COLUMN note TEXT'];
+const MIGRATIONS = ['ALTER TABLE releases ADD COLUMN sha256 TEXT', 'ALTER TABLE licenses ADD COLUMN source TEXT', 'ALTER TABLE licenses ADD COLUMN note TEXT',
+  // Tax & Compliance (Dec 2026): every ledger row says where it came from and what tax was in it.
+  'ALTER TABLE transactions ADD COLUMN source TEXT', 'ALTER TABLE transactions ADD COLUMN subscription_id TEXT',
+  'ALTER TABLE transactions ADD COLUMN customer_country TEXT', 'ALTER TABLE transactions ADD COLUMN sales_tax INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE transactions ADD COLUMN refunded_amount INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE transactions ADD COLUMN reconciled_at TEXT',
+  'ALTER TABLE transactions ADD COLUMN note TEXT', 'CREATE INDEX IF NOT EXISTS transactions_product ON transactions(product_id, date)',
+  'ALTER TABLE pending_orders ADD COLUMN sales_tax INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE pending_orders ADD COLUMN customer_country TEXT', 'ALTER TABLE licenses ADD COLUMN customer_country TEXT',
+  'ALTER TABLE consents ADD COLUMN customer_state TEXT'];
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const fail = (status, msg) => { throw new HttpError(status, msg); };
 
@@ -83,6 +91,17 @@ async function route(req, env, ctx) {
     if (p === '/api/admin/free-licenses' && m === 'POST') return giveFreeLicense(req, env);
     if (p === '/api/admin/free-licenses/revoke' && m === 'POST') return revokeFreeLicense(req, env);
     if (p === '/api/admin/releases' && m === 'PUT') return uploadRelease(req, url, env);
+    // Tax & Compliance
+    if (p === '/api/admin/tax/center' && m === 'GET') return taxCenter(url, env);
+    if (p === '/api/admin/tax/transactions' && m === 'GET') return taxTransactions(url, env);
+    if (p === '/api/admin/tax/export.csv' && m === 'GET') return taxExport(url, env);
+    if (p === '/api/admin/tax/receipt' && m === 'GET') return receipt(url, env);
+    if (p === '/api/admin/tax/settings' && m === 'GET') return json(await taxSettings(env));
+    if (p === '/api/admin/tax/settings' && m === 'POST') return saveTaxSettings(req, env);
+    if (p === '/api/admin/tax/sync' && m === 'POST') return paypalSync(req, env);
+    if (p === '/api/admin/tax/entry' && m === 'POST') return manualEntry(req, env);
+    if (p === '/api/admin/tax/entry/delete' && m === 'POST') return deleteManualEntry(req, env);
+    if (p === '/api/admin/tax/filings' && m === 'POST') return saveFiling(req, env);
   }
   fail(404, 'Not found');
 }
@@ -197,7 +216,9 @@ async function storeConfig(env) {
   }
   let clientId = null;
   try { clientId = (await paypalCreds(env)).id; } catch { }
-  return json({ paypal_client_id: clientId, paypal_env: ppEnv(env), products });
+  const t = await taxSettings(env);
+  return json({ paypal_client_id: clientId, paypal_env: ppEnv(env), products,
+    sales_tax: t.enabled ? { state: t.state, rate: t.rate } : null });
 }
 
 async function createOrder(req, env) {
@@ -208,22 +229,27 @@ async function createOrder(req, env) {
   if (!validEmail(email)) fail(400, 'Please enter a valid email address.');
   const state = String(b.state || '').slice(0, 40);
   if (!state) fail(400, 'Please choose your state.');
+  // Illinois buyers pay Illinois sales tax (when it's switched on in 4Leaf Admin).
+  const price = cents(prod.lifetimePrice);
+  const rate = await taxRateFor(env, state);
+  const tax = rate ? taxOn(price, rate) : 0;
+  const usd = c => ({ currency_code: 'USD', value: dollars(c) });
   const order = await pp(env, 'POST', '/v2/checkout/orders', {
     intent: 'CAPTURE',
     purchase_units: [{
       reference_id: b.product_id,
       custom_id: b.product_id + '|lifetime',
       description: prod.name + ' Lifetime License',
-      amount: { currency_code: 'USD', value: prod.lifetimePrice,
-        breakdown: { item_total: { currency_code: 'USD', value: prod.lifetimePrice } } },
+      amount: { ...usd(price + tax), breakdown: { item_total: usd(price), ...(tax ? { tax_total: usd(tax) } : {}) } },
       items: [{ name: prod.name + ' Lifetime License', quantity: '1', category: 'DIGITAL_GOODS',
-        unit_amount: { currency_code: 'USD', value: prod.lifetimePrice } }]
+        unit_amount: usd(price), ...(tax ? { tax: usd(tax) } : {}) }]
     }],
     application_context: { brand_name: BRAND, shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW' }
   });
-  await env.DB.prepare('INSERT OR REPLACE INTO pending_orders (order_id, product_id, customer_email, customer_name, customer_state, amount, created_at) VALUES (?,?,?,?,?,?,?)')
-    .bind(order.id, b.product_id, email, String(b.name || '').slice(0, 100) || null, state, cents(prod.lifetimePrice), now()).run();
-  return json({ id: order.id });
+  const country = usCountry(state) || req.headers.get('CF-IPCountry') || null;
+  await env.DB.prepare('INSERT OR REPLACE INTO pending_orders (order_id, product_id, customer_email, customer_name, customer_state, amount, created_at, sales_tax, customer_country) VALUES (?,?,?,?,?,?,?,?,?)')
+    .bind(order.id, b.product_id, email, String(b.name || '').slice(0, 100) || null, state, price + tax, now(), tax, country).run();
+  return json({ id: order.id, sales_tax: tax ? dollars(tax) : null, total: dollars(price + tax) });
 }
 
 async function captureOrder(req, env) {
@@ -266,14 +292,14 @@ async function issueLicense(env, pend, order, cap) {
   for (let i = 0; i < 5; i++) {
     key = await newKey(prod);
     const r = await env.DB.prepare(`INSERT OR IGNORE INTO licenses (license_key, product_id, customer_email, customer_name, customer_state, status,
-      purchased_at, updates_until, max_activations, paypal_order_id, paypal_capture_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+      purchased_at, updates_until, max_activations, paypal_order_id, paypal_capture_id, customer_country) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(key, pend.product_id, pend.customer_email, pend.customer_name, pend.customer_state, status, when, when,
-        prod.maxActivations, order.id, cap.id).run();
+        prod.maxActivations, order.id, cap.id, pend.customer_country || null).run();
     if (r.meta.changes) break;
     if (await env.DB.prepare('SELECT 1 FROM licenses WHERE paypal_capture_id = ?').bind(cap.id).first()) break;
   }
   const lic = await env.DB.prepare('SELECT * FROM licenses WHERE paypal_capture_id = ?').bind(cap.id).first();
-  await recordCapture(env, cap, lic, 'sale', 'lifetime');
+  await recordCapture(env, cap, lic, 'sale', 'lifetime', pend.sales_tax || 0);
   return lic;
 }
 
@@ -295,18 +321,43 @@ async function keyChecksum(prod, body) {
 }
 
 // Puts one PayPal capture in the ledger, using PayPal's own fee breakdown.
-async function recordCapture(env, cap, lic, kind, planType) {
+async function recordCapture(env, cap, lic, kind, planType, salesTax) {
   const bd = cap.seller_receivable_breakdown;
   const gross = cents(bd?.gross_amount?.value ?? cap.amount?.value);
   const fee = cents(bd?.paypal_fee?.value ?? '0');
   const net = bd?.net_amount ? cents(bd.net_amount.value) : gross - fee;
+  await recordLedger(env, { date: cap.create_time || now(), id: cap.id, kind, product_id: lic.product_id, plan_type: planType,
+    email: lic.customer_email, state: lic.customer_state, country: lic.customer_country || usCountry(lic.customer_state),
+    gross, fee, net, currency: cap.amount?.currency_code || 'USD', status: cap.status === 'COMPLETED' ? 'completed' : 'pending',
+    license_id: lic.id, source: 'store', sales_tax: salesTax || 0, raw: { breakdown: bd || null, status: cap.status } });
+}
+
+// ---------- the ledger ----------
+// ONE function writes every money movement for EVERY program, so each row has the same fields.
+// product_id is the program tag: filter on it to pull one program's paperwork.
+// gross includes any sales tax collected; sales_tax says how much of gross was tax.
+const usCountry = st => !st ? null : /outside/i.test(st) ? null : 'US';
+async function recordLedger(env, t) {
   await env.DB.prepare(`INSERT INTO transactions (date, paypal_transaction_id, kind, product_id, plan_type, customer_email, customer_state,
-      gross_amount, paypal_fee, net_amount, currency, status, license_id, raw) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      customer_country, gross_amount, paypal_fee, net_amount, currency, status, license_id, related_transaction_id, raw, source,
+      subscription_id, sales_tax, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(paypal_transaction_id) DO UPDATE SET status = excluded.status, gross_amount = excluded.gross_amount,
-      paypal_fee = excluded.paypal_fee, net_amount = excluded.net_amount, date = excluded.date, raw = excluded.raw`)
-    .bind(cap.create_time || now(), cap.id, kind, lic.product_id, planType, lic.customer_email, lic.customer_state,
-      gross, fee, net, cap.amount?.currency_code || 'USD', cap.status === 'COMPLETED' ? 'completed' : 'pending', lic.id,
-      JSON.stringify({ breakdown: bd || null, status: cap.status })).run();
+      paypal_fee = excluded.paypal_fee, net_amount = excluded.net_amount, date = excluded.date, raw = excluded.raw,
+      sales_tax = CASE WHEN excluded.sales_tax > 0 THEN excluded.sales_tax ELSE transactions.sales_tax END,
+      customer_state = COALESCE(transactions.customer_state, excluded.customer_state),
+      customer_country = COALESCE(transactions.customer_country, excluded.customer_country),
+      subscription_id = COALESCE(transactions.subscription_id, excluded.subscription_id),
+      source = COALESCE(transactions.source, excluded.source)`)
+    .bind(new Date(t.date || now()).toISOString(), t.id, t.kind, t.product_id, t.plan_type, t.email || null, t.state || null, t.country || null,
+      t.gross, t.fee || 0, t.net ?? (t.gross - (t.fee || 0)), t.currency || 'USD', t.status || 'completed', t.license_id || null,
+      t.related || null, t.raw ? JSON.stringify(t.raw) : null, t.source || null, t.subscription_id || null, t.sales_tax || 0, t.note || null).run();
+}
+// Refunds give back the same share of sales tax as of the price.
+const taxShare = (sale, gross) => sale.gross_amount ? Math.round((sale.sales_tax || 0) * gross / sale.gross_amount) : 0;
+async function updateRefundTotals(env, sale) {
+  const r = await env.DB.prepare("SELECT COALESCE(SUM(gross_amount),0) AS g FROM transactions WHERE kind = 'refund' AND related_transaction_id = ?").bind(sale.paypal_transaction_id).first();
+  await env.DB.prepare('UPDATE transactions SET refunded_amount = ? WHERE id = ?').bind(r.g, sale.id).run();
+  return r.g;
 }
 
 // ---------- Update & Priority Support subscription ----------
@@ -340,8 +391,10 @@ async function createSubscription(req, env) {
   if (!await isLive(env, lic.product_id)) fail(403, 'Not on sale yet.');
   if (lic.status !== 'active') fail(400, 'This license is not active.');
   if (lic.subscription_id && lic.subscription_status === 'ACTIVE') fail(400, 'Updates are already active on this license.');
+  const rate = await taxRateFor(env, lic.customer_state);
   const sub = await pp(env, 'POST', '/v1/billing/subscriptions', {
     plan_id: await planId(env, lic.product_id),
+    ...(rate ? { plan: { taxes: { percentage: String(rate), inclusive: false } } } : {}),
     custom_id: lic.license_key,
     subscriber: { email_address: lic.customer_email },
     application_context: { brand_name: BRAND, shipping_preference: 'NO_SHIPPING', user_action: 'SUBSCRIBE_NOW' }
@@ -437,16 +490,16 @@ async function paypalWebhook(req, env) {
       // A subscription payment (first one and every renewal).
       if (!r.billing_agreement_id) break;
       const sub = await pp(env, 'GET', '/v1/billing/subscriptions/' + encodeURIComponent(r.billing_agreement_id));
+      const pay = { id: r.id, date: r.create_time || ev.create_time, gross: cents(r.amount?.total), fee: cents(r.transaction_fee?.value ?? '0'),
+        currency: r.amount?.currency || 'USD', status: r.state === 'completed' || !r.state ? 'completed' : String(r.state) };
       const lic = await env.DB.prepare('SELECT * FROM licenses WHERE license_key = ?').bind(sub.custom_id || '').first();
-      if (!lic) break; // not one of ours
-      const prior = await env.DB.prepare("SELECT COUNT(*) AS n FROM transactions WHERE license_id = ? AND plan_type = 'updates' AND kind != 'refund'").bind(lic.id).first();
-      const gross = cents(r.amount?.total);
-      const fee = cents(r.transaction_fee?.value ?? '0');
-      await env.DB.prepare(`INSERT OR IGNORE INTO transactions (date, paypal_transaction_id, kind, product_id, plan_type, customer_email, customer_state,
-          gross_amount, paypal_fee, net_amount, currency, status, license_id, raw) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-        .bind(r.create_time || ev.create_time, r.id, prior.n ? 'renewal' : 'sale', lic.product_id, 'updates', lic.customer_email, lic.customer_state,
-          gross, fee, gross - fee, r.amount?.currency || 'USD', r.state === 'completed' ? 'completed' : String(r.state || 'completed'), lic.id,
-          JSON.stringify({ subscription_id: sub.id })).run();
+      if (!lic) { await recordSubscriptionPayment(env, sub, pay, 'store'); break; } // another program's plan (Leafious)
+      const prior = await env.DB.prepare("SELECT COUNT(*) AS n FROM transactions WHERE license_id = ? AND plan_type = 'updates' AND kind != 'refund' AND paypal_transaction_id != ?").bind(lic.id, r.id).first();
+      const price = cents(PRODUCTS[lic.product_id]?.updatesPrice);
+      await recordLedger(env, { date: pay.date, id: r.id, kind: prior.n ? 'renewal' : 'sale', product_id: lic.product_id, plan_type: 'updates',
+        email: lic.customer_email, state: lic.customer_state, country: lic.customer_country || usCountry(lic.customer_state), gross: pay.gross, fee: pay.fee,
+        currency: pay.currency, status: pay.status, license_id: lic.id, subscription_id: sub.id, source: 'store',
+        sales_tax: price && pay.gross > price ? pay.gross - price : 0, raw: { subscription_id: sub.id } });
       await applySubscription(env, lic, sub);
       break;
     }
@@ -457,9 +510,21 @@ async function paypalWebhook(req, env) {
       const gross = Math.abs(cents(r.amount?.total));
       const fee = Math.abs(cents(r.refund_from_transaction_fee?.value ?? '0'));
       const net = r.refund_from_received_amount ? Math.abs(cents(r.refund_from_received_amount.value)) : gross - fee;
-      await insertRefund(env, sale, r.id, r.create_time || ev.create_time, gross, fee, net, 'completed', r);
-      const total = cents(r.total_refunded_amount?.value ?? '0');
-      await env.DB.prepare('UPDATE transactions SET status = ? WHERE id = ?').bind(total >= sale.gross_amount || !total ? 'refunded' : 'partially_refunded', sale.id).run();
+      await insertRefund(env, sale, r.id, r.create_time || ev.create_time, gross, fee, net, ev.event_type === 'PAYMENT.SALE.REVERSED' ? 'reversed' : 'completed', r);
+      const total = cents(r.total_refunded_amount?.value ?? '0') || await updateRefundTotals(env, sale);
+      await env.DB.prepare('UPDATE transactions SET status = ? WHERE id = ?').bind(total >= sale.gross_amount ? 'refunded' : 'partially_refunded', sale.id).run();
+      break;
+    }
+    case 'CUSTOMER.DISPUTE.CREATED':
+    case 'CUSTOMER.DISPUTE.UPDATED':
+    case 'CUSTOMER.DISPUTE.RESOLVED': {
+      const txId = r.disputed_transactions?.[0]?.seller_transaction_id || null;
+      const sale = txId && await env.DB.prepare('SELECT product_id FROM transactions WHERE paypal_transaction_id = ?').bind(txId).first();
+      await env.DB.prepare(`INSERT INTO disputes (id, created, updated, status, reason, amount, currency, transaction_id, product_id, outcome) VALUES (?,?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET updated = excluded.updated, status = excluded.status, outcome = excluded.outcome,
+          product_id = COALESCE(disputes.product_id, excluded.product_id)`)
+        .bind(r.dispute_id || ev.id, r.create_time || ev.create_time, r.update_time || ev.create_time, r.status || null, r.reason || null,
+          cents(r.dispute_amount?.value), r.dispute_amount?.currency_code || 'USD', txId, sale?.product_id || null, r.dispute_outcome?.outcome_code || null).run();
       break;
     }
     case 'BILLING.SUBSCRIPTION.ACTIVATED':
@@ -476,10 +541,11 @@ async function paypalWebhook(req, env) {
 }
 
 async function insertRefund(env, sale, id, date, gross, fee, net, status, raw) {
-  await env.DB.prepare(`INSERT OR IGNORE INTO transactions (date, paypal_transaction_id, kind, product_id, plan_type, customer_email, customer_state,
-      gross_amount, paypal_fee, net_amount, currency, status, license_id, related_transaction_id, raw) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(date || now(), id, 'refund', sale.product_id, sale.plan_type, sale.customer_email, sale.customer_state,
-      gross, fee, net, sale.currency, status, sale.license_id, sale.paypal_transaction_id, JSON.stringify({ breakdown: raw.seller_payable_breakdown || null })).run();
+  await recordLedger(env, { date: date || now(), id, kind: 'refund', product_id: sale.product_id, plan_type: sale.plan_type,
+    email: sale.customer_email, state: sale.customer_state, country: sale.customer_country, gross, fee, net, currency: sale.currency,
+    status, license_id: sale.license_id, related: sale.paypal_transaction_id, source: sale.source, subscription_id: sale.subscription_id,
+    sales_tax: taxShare(sale, gross), raw: { breakdown: raw.seller_payable_breakdown || null } });
+  await updateRefundTotals(env, sale);
 }
 
 // ---------- license check for programs ----------
@@ -743,9 +809,12 @@ async function saveConsent(req, env) {
   const productId = String(b.product_id || '').toLowerCase();
   if (!/^[a-z0-9-]{1,40}$/.test(productId)) fail(400, 'Unknown product');
   const t = (v, n) => (v == null || v === '') ? null : String(v).slice(0, n);
-  await env.DB.prepare('INSERT INTO consents (product_id, plan, price, currency, billing_interval, subscription_id, license_key, device, email, terms_version, disclosure, agreed_at, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  await env.DB.prepare('INSERT INTO consents (product_id, plan, price, currency, billing_interval, subscription_id, license_key, device, email, terms_version, disclosure, agreed_at, country, customer_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(productId, t(b.plan, 40), t(b.price, 20), t(b.currency, 8), t(b.interval, 20), t(b.subscription_id, 80), t(b.license_key, 60), t(b.device, 80),
-      b.email ? cleanEmail(b.email).slice(0, 200) : null, t(b.terms_version, 40), t(b.disclosure, 1500), now(), req.headers.get('CF-IPCountry') || null).run();
+      b.email ? cleanEmail(b.email).slice(0, 200) : null, t(b.terms_version, 40), t(b.disclosure, 1500), now(), req.headers.get('CF-IPCountry') || null, t(b.state, 40)).run();
+  // The webhook may have recorded the first payment before this arrived: fill in where they live.
+  if (b.subscription_id && b.state) await env.DB.prepare("UPDATE transactions SET customer_state = ?, customer_country = COALESCE(customer_country, ?) WHERE subscription_id = ? AND customer_state IS NULL")
+    .bind(t(b.state, 40), usCountry(b.state) || req.headers.get('CF-IPCountry') || null, t(b.subscription_id, 80)).run();
   return json({ ok: true });
 }
 async function listFreeDownloads(env) {
@@ -757,10 +826,13 @@ async function connectPaypal(env) {
   const url = SITE + '/api/paypal/webhook';
   const events = ['PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.PENDING', 'PAYMENT.CAPTURE.DENIED', 'PAYMENT.CAPTURE.REFUNDED', 'PAYMENT.CAPTURE.REVERSED',
     'PAYMENT.SALE.COMPLETED', 'PAYMENT.SALE.REFUNDED', 'PAYMENT.SALE.REVERSED', 'BILLING.SUBSCRIPTION.ACTIVATED', 'BILLING.SUBSCRIPTION.UPDATED',
-    'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED', 'BILLING.SUBSCRIPTION.EXPIRED'];
+    'BILLING.SUBSCRIPTION.CANCELLED', 'BILLING.SUBSCRIPTION.SUSPENDED', 'BILLING.SUBSCRIPTION.EXPIRED',
+    'CUSTOMER.DISPUTE.CREATED', 'CUSTOMER.DISPUTE.UPDATED', 'CUSTOMER.DISPUTE.RESOLVED'];
   const list = await pp(env, 'GET', '/v1/notifications/webhooks');
   let hook = (list.webhooks || []).find(w => w.url === url);
   if (!hook) hook = await pp(env, 'POST', '/v1/notifications/webhooks', { url, event_types: events.map(name => ({ name })) });
+  else if (events.some(e => !(hook.event_types || []).some(t => t.name === e)))
+    await pp(env, 'PATCH', '/v1/notifications/webhooks/' + encodeURIComponent(hook.id), [{ op: 'replace', path: '/event_types', value: events.map(name => ({ name })) }]);
   await setSetting(env, 'webhook:' + ppEnv(env), hook.id);
   for (const id of Object.keys(PRODUCTS)) await planId(env, id);
   return json({ ok: true });
@@ -866,4 +938,352 @@ async function uploadRelease(req, url, env) {
       ON CONFLICT(product_id, version) DO UPDATE SET file_key = excluded.file_key, file_name = excluded.file_name, size = excluded.size, notes = excluded.notes, sha256 = excluded.sha256`)
     .bind(id, version, key, name, obj.size, now(), url.searchParams.get('notes') || null, sha).run();
   return json({ ok: true, size: obj.size });
+}
+
+// =====================================================================================
+// Tax & Compliance (4Leaf Admin's "Tax & Compliance" tab). Every program's money is in the
+// one `transactions` ledger, tagged by product_id. Money is in cents everywhere below.
+// =====================================================================================
+
+// ---------- Illinois sales tax (switched on from 4Leaf Admin) ----------
+async function taxSettings(env) {
+  let s = {}; try { s = JSON.parse(await setting(env, 'tax:home') || '{}'); } catch { }
+  return { enabled: !!s.enabled, rate: s.rate || HOME.defaultRate, account_id: s.account_id || '', state: HOME.state,
+    location: HOME.location, default_rate: HOME.defaultRate, updated_at: s.updated_at || null };
+}
+const isHomeState = st => String(st || '').trim().toLowerCase() === HOME.state.toLowerCase();
+async function taxRateFor(env, state) { const t = await taxSettings(env); return t.enabled && isHomeState(state) ? t.rate : null; }
+const taxOn = (amount, rate) => Math.round(amount * parseFloat(rate) / 100);
+
+async function saveTaxSettings(req, env) {
+  const b = await body(req);
+  const rate = String(b.rate ?? HOME.defaultRate).trim();
+  if (!/^\d{1,2}(\.\d{1,4})?$/.test(rate) || parseFloat(rate) <= 0 || parseFloat(rate) >= 20) fail(400, 'Enter the rate as a percent, like 9.75');
+  const account = String(b.account_id || '').trim().slice(0, 40);
+  if (b.enabled && !account) fail(400, 'Enter your Illinois Account ID first. You can only collect sales tax once you are registered.');
+  await setSetting(env, 'tax:home', JSON.stringify({ enabled: !!b.enabled, rate, account_id: account, updated_at: now() }));
+  return json(await taxSettings(env));
+}
+
+// ---------- subscriptions from other programs (Leafious) ----------
+// The Leafious server runs its own subscriptions but saves no amounts. Its PayPal payment
+// alerts also come here (same PayPal app), so the store records them in the ledger.
+const LEAFIOUS_API = 'https://api.4leafsoftware.com';
+async function planInfo(env, planIdValue) {
+  const key = 'planinfo:' + ppEnv(env) + ':' + planIdValue;
+  const c = await setting(env, key);
+  if (c) return JSON.parse(c);
+  let info = { program: null, plan_type: null, price: 0 };
+  // Leafious plans, by their PayPal plan id.
+  try {
+    const lp = await (await fetch(LEAFIOUS_API + '/v1/plans' + (ppEnv(env) === 'sandbox' ? '?env=sandbox' : ''))).json();
+    const m = (lp.plans || []).find(p => p.paypalPlanId === planIdValue);
+    if (m) info = { program: 'leafious', plan_type: m.interval === 'year' ? 'yearly' : m.interval === 'month' ? 'monthly' : String(m.id || m.interval || ''), price: cents(m.price) };
+  } catch { }
+  if (!info.program) {
+    const pl = await pp(env, 'GET', '/v1/billing/plans/' + encodeURIComponent(planIdValue));
+    const cyc = (pl.billing_cycles || []).find(x => x.tenure_type === 'REGULAR') || {};
+    const unit = cyc.frequency?.interval_unit;
+    for (const id of Object.keys(PRODUCTS)) if (await setting(env, `ppproduct:${ppEnv(env)}:${id}`) === pl.product_id) info.program = id;
+    if (!info.program) {
+      let name = pl.name || '';
+      try { name += ' ' + ((await pp(env, 'GET', '/v1/catalogs/products/' + encodeURIComponent(pl.product_id))).name || ''); } catch { }
+      if (/leafious/i.test(name)) info.program = 'leafious';
+    }
+    info.plan_type = PRODUCTS[info.program] ? 'updates' : unit === 'YEAR' ? 'yearly' : unit === 'MONTH' ? 'monthly' : String(unit || '').toLowerCase();
+    info.price = cents(cyc.pricing_scheme?.fixed_price?.value);
+  }
+  if (info.program) await setSetting(env, key, JSON.stringify(info));
+  return info;
+}
+async function recordSubscriptionPayment(env, sub, pay, source) {
+  const info = await planInfo(env, sub.plan_id);
+  if (!info.program) return false;
+  const loc = await env.DB.prepare('SELECT customer_state, country, email FROM consents WHERE subscription_id = ? ORDER BY id DESC LIMIT 1').bind(sub.id).first() || {};
+  const prior = await env.DB.prepare("SELECT COUNT(*) AS n FROM transactions WHERE subscription_id = ? AND kind != 'refund' AND paypal_transaction_id != ? AND date < ?").bind(sub.id, pay.id, new Date(pay.date || now()).toISOString()).first();
+  // A backfilled earlier payment turns the later "first" payment into a renewal.
+  await env.DB.prepare("UPDATE transactions SET kind = 'renewal' WHERE subscription_id = ? AND kind = 'sale' AND date > ?").bind(sub.id, new Date(pay.date || now()).toISOString()).run();
+  await recordLedger(env, { date: pay.date, id: pay.id, kind: prior.n ? 'renewal' : 'sale', product_id: info.program, plan_type: info.plan_type,
+    email: cleanEmail(sub.subscriber?.email_address || loc.email) || null, state: loc.customer_state || null,
+    country: usCountry(loc.customer_state) || loc.country || null, gross: pay.gross, fee: pay.fee, currency: pay.currency, status: pay.status,
+    subscription_id: sub.id, source, sales_tax: info.price && pay.gross > info.price ? pay.gross - info.price : 0,
+    raw: { subscription_id: sub.id, plan_id: sub.plan_id } });
+  return true;
+}
+
+// ---------- reading the ledger ----------
+const TZ = env => env.TAX_TIMEZONE || 'America/Chicago';
+const dayFmt = {};
+const localDay = (iso, tz) => (dayFmt[tz] ||= new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })).format(new Date(iso));
+const shiftDay = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const validDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+const programName = id => PRODUCTS[id]?.name || PROGRAM_NAMES[id] || (id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Unknown');
+
+async function ledgerRows(env, from, to, program) {
+  const tz = TZ(env);
+  let q = "SELECT * FROM transactions WHERE date >= ? AND date < ? AND status NOT IN ('pending','denied')";
+  const args = [shiftDay(from, -2), shiftDay(to, 2)];
+  if (program && program !== 'all') { q += ' AND product_id = ?'; args.push(program); }
+  const rows = (await env.DB.prepare(q + ' ORDER BY date').bind(...args).all()).results;
+  return rows.filter(r => { const d = localDay(r.date, tz); r.day = d; return d >= from && d <= to; });
+}
+function rangeOf(url, env) {
+  const y = Number(localDay(now(), TZ(env)).slice(0, 4));
+  const from = validDay(url.searchParams.get('from')) ? url.searchParams.get('from') : `${y}-01-01`;
+  const to = validDay(url.searchParams.get('to')) ? url.searchParams.get('to') : `${y}-12-31`;
+  const program = (url.searchParams.get('program') || 'all').toLowerCase();
+  return { from, to: to < from ? from : to, program: /^[a-z0-9-]{1,40}$/.test(program) ? program : 'all' };
+}
+const blank = () => ({ gross: 0, tax: 0, refunds: 0, refund_tax: 0, fees: 0, sales: 0, refund_count: 0 });
+function add(t, r) {
+  if (r.kind === 'refund') { t.refunds += r.gross_amount; t.refund_tax += r.sales_tax || 0; t.fees -= r.paypal_fee; t.refund_count++; }
+  else { t.gross += r.gross_amount; t.tax += r.sales_tax || 0; t.fees += r.paypal_fee; t.sales++; }
+}
+// Schedule C view: gross receipts never include the sales tax (that money belongs to Illinois).
+function fin(t) {
+  const gross_receipts = t.gross - t.tax, refunds = t.refunds - t.refund_tax, net_receipts = gross_receipts - refunds;
+  return { gross_receipts, refunds, net_receipts, merchant_fees: t.fees, net_income: net_receipts - t.fees,
+    sales_tax: t.tax - t.refund_tax, collected: t.gross, sales: t.sales, refund_count: t.refund_count };
+}
+function groupBy(rows, keyOf) {
+  const g = {};
+  for (const r of rows) add(g[keyOf(r)] ||= blank(), r);
+  return Object.entries(g).map(([k, v]) => ({ key: k, ...fin(v) }));
+}
+
+async function taxCenter(url, env) {
+  const tz = TZ(env);
+  const { from, to, program } = rangeOf(url, env);
+  const y = Number(from.slice(0, 4));
+  const today = localDay(now(), tz);
+  const [rows, yearRowsP, nexusRows] = await Promise.all([
+    ledgerRows(env, from, to, program),
+    ledgerRows(env, `${y}-01-01`, `${y}-12-31`, program),
+    ledgerRows(env, `${Number(today.slice(0, 4)) - 1}-01-01`, today, 'all')
+  ]);
+  const total = blank(); rows.forEach(r => add(total, r));
+  const byProgram = groupBy(rows, r => r.product_id).map(x => ({ ...x, name: programName(x.key) }));
+  const byMonth = groupBy(rows, r => r.day.slice(0, 7)).sort((a, b) => a.key < b.key ? -1 : 1);
+  const byState = groupBy(rows, r => r.customer_state || (r.customer_country && r.customer_country !== 'US' ? 'Outside the US' : 'Unknown'));
+  const byCountry = groupBy(rows.filter(r => r.customer_country && r.customer_country !== 'US'), r => r.customer_country);
+
+  // Quarters and IRS estimated-tax periods for the year the range starts in.
+  const inRange = (r, a, b) => r.day >= a && r.day <= b;
+  const pad = n => String(n).padStart(2, '0');
+  const sumOf = list => { const t = blank(); list.forEach(r => add(t, r)); return fin(t); };
+  const quarters = [1, 2, 3, 4].map(q => {
+    const a = `${y}-${pad(q * 3 - 2)}-01`, b = shiftDay(q === 4 ? `${y + 1}-01-01` : `${y}-${pad(q * 3 + 1)}-01`, -1);
+    return { name: 'Q' + q, from: a, to: b, ...sumOf(yearRowsP.filter(r => inRange(r, a, b))) };
+  });
+  const irs = IRS_PERIODS.map(p => {
+    const a = `${y}-${pad(p.from[0])}-${pad(p.from[1])}`, b = `${y}-${pad(p.to[0])}-${pad(p.to[1])}`;
+    return { name: p.name, from: a, to: b, due: `${y + p.due[2]}-${pad(p.due[0])}-${pad(p.due[1])}`, ...sumOf(yearRowsP.filter(r => inRange(r, a, b))) };
+  });
+
+  // Sales tax nexus: all programs together, as states count them.
+  const start12 = shiftDay(today, -365), cy = today.slice(0, 4), py = String(Number(cy) - 1);
+  const ns = {};
+  for (const r of nexusRows) {
+    const st = r.customer_state; if (!st || /outside/i.test(st)) continue;
+    const n = ns[st] ||= { usd12: 0, tx12: 0, usdCY: 0, txCY: 0, usdPY: 0, txPY: 0 };
+    const amt = (r.kind === 'refund' ? -1 : 1) * (r.gross_amount - (r.sales_tax || 0)), cnt = r.kind === 'refund' ? 0 : 1;
+    if (r.day >= start12) { n.usd12 += amt; n.tx12 += cnt; }
+    if (r.day.startsWith(cy)) { n.usdCY += amt; n.txCY += cnt; }
+    if (r.day.startsWith(py)) { n.usdPY += amt; n.txPY += cnt; }
+  }
+  const nexus = Object.entries(ns).map(([state, n]) => {
+    const t = NEXUS[state] || null;
+    let ratio = 0, status = 'fine';
+    if (t && t.usd) {
+      const best = Math.max(n.usd12, n.usdCY, n.usdPY) / 100, bestTx = Math.max(n.tx12, n.txCY, n.txPY);
+      const rUsd = best / t.usd, rTx = t.tx ? bestTx / t.tx : 0;
+      ratio = t.both ? Math.min(rUsd, rTx) : Math.max(rUsd, rTx);
+      status = ratio >= 1 ? 'over' : ratio >= WATCH_AT ? 'watch' : 'fine';
+    }
+    if (isHomeState(state)) status = 'home';
+    if (t && t.usd === 0) status = 'no_tax';
+    return { state, ...n, threshold_usd: t ? t.usd : null, threshold_tx: t ? t.tx : null, both: t ? t.both : false, ratio, status, note: NEXUS_NOTES[state] || '' };
+  }).sort((a, b) => (b.status === 'home') - (a.status === 'home') || b.ratio - a.ratio || b.usd12 - a.usd12);
+
+  // Illinois sales tax return helper (ST-1): Illinois sales by month for the year.
+  const ilMonths = groupBy(yearRowsP.filter(r => isHomeState(r.customer_state)), r => r.day.slice(0, 7)).sort((a, b) => a.key < b.key ? -1 : 1);
+
+  // Not income, but counted so totals can be explained.
+  const pf = program === 'all' ? '' : ' AND product_id = ?';
+  const pa = program === 'all' ? [] : [program];
+  const freeCodes = (await env.DB.prepare(`SELECT product_id, COUNT(*) AS n FROM licenses WHERE source = 'free' AND substr(created_at,1,10) BETWEEN ? AND ?${pf} GROUP BY product_id`).bind(from, to, ...pa).all()).results;
+  const freeDl = (await env.DB.prepare(`SELECT product_id, COUNT(*) AS n FROM free_downloads WHERE substr(agreed_at,1,10) BETWEEN ? AND ?${pf} GROUP BY product_id`).bind(from, to, ...pa).all()).results;
+  const disputes = (await env.DB.prepare(`SELECT * FROM disputes WHERE 1=1${pf} ORDER BY created DESC LIMIT 50`).bind(...pa).all()).results;
+
+  // 1099-K check: what PayPal saw on the whole account that year vs. the ledger.
+  const ya = `${y}-01-01`, yb = `${y + 1}-01-01`;
+  const pa1 = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(gross),0) AS g, MIN(date) AS a, MAX(date) AS b FROM paypal_activity WHERE event_code LIKE 'T00%' AND gross > 0 AND status = 'S' AND date >= ? AND date < ?").bind(ya, yb).first();
+  const unmatched = (await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(gross),0) AS g FROM paypal_activity WHERE event_code LIKE 'T00%' AND gross > 0 AND status = 'S' AND matched = 0 AND date >= ? AND date < ?").bind(ya, yb).first());
+  const allYear = await ledgerRows(env, `${y}-01-01`, `${y}-12-31`, 'all');
+  const ledgerSales = allYear.filter(r => r.kind !== 'refund');
+  const synced = await setting(env, 'paypal-sync:last');
+
+  const programs = (await env.DB.prepare('SELECT DISTINCT product_id FROM transactions').all()).results.map(r => r.product_id);
+  const years = (await env.DB.prepare('SELECT DISTINCT substr(date,1,4) AS y FROM transactions ORDER BY y').all()).results.map(r => Number(r.y));
+  const filings = (await env.DB.prepare("SELECT * FROM tax_filings WHERE period LIKE ? ORDER BY due_date, id").bind(y + '%').all()).results;
+  return json({
+    range: { from, to, program, timezone: tz, year: y }, schedule_c: SCHEDULE_C, tax: await taxSettings(env),
+    totals: fin(total), programs: byProgram, months: byMonth, states: byState, countries: byCountry,
+    quarters, irs_periods: irs, nexus, illinois_months: ilMonths,
+    not_income: { free_codes: freeCodes, free_downloads: freeDl }, disputes,
+    form_1099k: { threshold_usd: FORM_1099K.usd, threshold_tx: FORM_1099K.tx, paypal_gross: pa1.g, paypal_count: pa1.n,
+      paypal_first: pa1.a, paypal_last: pa1.b, unmatched_count: unmatched.n, unmatched_gross: unmatched.g,
+      ledger_gross: ledgerSales.reduce((s, r) => s + r.gross_amount, 0), ledger_count: ledgerSales.length, synced_at: synced },
+    program_list: [...new Set([...programs, ...Object.keys(PRODUCTS), 'leafious'])].sort().map(id => ({ id, name: programName(id) })),
+    years: [...new Set([...years, y, Number(today.slice(0, 4))])].sort(), filings
+  });
+}
+
+async function taxTransactions(url, env) {
+  const { from, to, program } = rangeOf(url, env);
+  const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
+  let rows = await ledgerRows(env, from, to, program);
+  if (q) rows = rows.filter(r => [r.customer_email, r.paypal_transaction_id, r.subscription_id, r.customer_state, r.product_id].some(v => String(v || '').toLowerCase().includes(q)));
+  rows = rows.reverse().slice(0, Math.min(Number(url.searchParams.get('limit')) || 500, 2000));
+  return json({ rows: rows.map(({ raw, ...r }) => ({ ...r, program_name: programName(r.product_id) })) });
+}
+
+// ---------- exports ----------
+const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csvOut = (name, head, lines) => new Response([head, ...lines].map(l => l.map(csvCell).join(',')).join('\r\n') + '\r\n', {
+  headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}.csv"`, 'Cache-Control': 'no-store' } });
+const finCols = ['gross_receipts', 'refunds', 'net_receipts', 'merchant_fees', 'net_income', 'sales_tax', 'sales', 'refund_count'];
+const finVals = f => finCols.map(k => /sales$|count/.test(k) ? f[k] : dollars(f[k]));
+
+async function taxExport(url, env) {
+  const kind = url.searchParams.get('kind') || 'transactions';
+  const { from, to, program } = rangeOf(url, env);
+  const base = `4leaf-${kind}-${program === 'all' ? 'all-programs' : program}-${from}_to_${to}`;
+  if (kind === '1099k') {
+    const y = from.slice(0, 4);
+    const rows = (await env.DB.prepare('SELECT * FROM paypal_activity WHERE date >= ? AND date < ? ORDER BY date').bind(`${y}-01-01`, `${Number(y) + 1}-01-01`).all()).results;
+    return csvOut(`4leaf-1099k-check-${y}`, ['date', 'paypal_transaction_id', 'paypal_code', 'gross', 'fee', 'currency', 'status', 'counts_toward_1099k', 'in_ledger', 'reference', 'payer_email', 'item'],
+      rows.map(r => [r.date, r.transaction_id, r.event_code, dollars(r.gross), dollars(r.fee), r.currency, r.status,
+        /^T00/.test(r.event_code || '') && r.gross > 0 && r.status === 'S' ? 'yes' : 'no', r.matched ? 'yes' : 'no', r.reference_id, r.payer_email, r.item]));
+  }
+  const rows = await ledgerRows(env, from, to, program);
+  if (kind === 'transactions') {
+    const sign = r => r.kind === 'refund' ? -1 : 1;
+    return csvOut(base, ['program', 'program_name', 'date', 'type', 'plan', 'total_collected', 'sales_tax', 'gross_receipt', 'paypal_fee', 'net',
+      'currency', 'status', 'customer_email', 'customer_state', 'customer_country', 'paypal_transaction_id', 'refund_of', 'subscription_id', 'source', 'note'],
+      rows.map(r => { const s = sign(r), tax = r.sales_tax || 0; return [r.product_id, programName(r.product_id), r.day, r.kind, r.plan_type,
+        dollars(s * r.gross_amount), dollars(s * tax), dollars(s * (r.gross_amount - tax)), dollars(s * r.paypal_fee), dollars(s * r.net_amount),
+        r.currency, r.status, r.customer_email, r.customer_state, r.customer_country, r.paypal_transaction_id, r.related_transaction_id,
+        r.subscription_id, r.source, r.note]; }));
+  }
+  if (kind === 'programs') return csvOut(base, ['program', 'program_name', ...finCols], groupBy(rows, r => r.product_id).map(g => [g.key, programName(g.key), ...finVals(g)]));
+  if (kind === 'months') return csvOut(base, ['month', 'program', ...finCols], groupBy(rows, r => r.day.slice(0, 7) + '|' + r.product_id).sort((a, b) => a.key < b.key ? -1 : 1).map(g => [...g.key.split('|'), ...finVals(g)]));
+  if (kind === 'states') return csvOut(base, ['state', 'country', ...finCols], groupBy(rows, r => (r.customer_state || 'Unknown') + '|' + (r.customer_country || '')).map(g => [...g.key.split('|'), ...finVals(g)]));
+  if (kind === 'illinois') return csvOut(base, ['month', 'illinois_gross_receipts', 'illinois_refunds', 'taxable_receipts', 'sales_tax_collected', 'sales'],
+    groupBy(rows.filter(r => isHomeState(r.customer_state)), r => r.day.slice(0, 7)).sort((a, b) => a.key < b.key ? -1 : 1)
+      .map(g => [g.key, dollars(g.gross_receipts), dollars(g.refunds), dollars(g.net_receipts), dollars(g.sales_tax), g.sales]));
+  fail(400, 'Unknown export');
+}
+
+// ---------- PayPal check (Transaction Search) + backfill ----------
+// One month at a time (PayPal allows 31 days per request). Needs "Transaction Search"
+// ticked on the 4Leaf Store app in the PayPal developer dashboard.
+async function paypalSync(req, env) {
+  const b = await body(req);
+  const month = String(b.month || '');
+  if (!/^\d{4}-\d{2}$/.test(month)) fail(400, 'Pick a month like 2026-12');
+  const start = new Date(month + '-01T00:00:00Z');
+  const end = new Date(Math.min(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) - 1000, Date.now() - 60000));
+  if (end <= start) return json({ ok: true, month, rows: 0, added: 0 });
+  const fmt = d => d.toISOString().replace(/\.\d{3}Z$/, '-0000');
+  let page = 1, pages = 1, seen = 0, added = 0;
+  const items = [];
+  do {
+    let r;
+    try {
+      r = await pp(env, 'GET', `/v1/reporting/transactions?start_date=${encodeURIComponent(fmt(start))}&end_date=${encodeURIComponent(fmt(end))}&fields=transaction_info,payer_info,cart_info&page_size=500&page=${page}`);
+    } catch (e) {
+      if (e.paypal && (e.paypal.name === 'NOT_AUTHORIZED' || /permission|authoriz/i.test(e.paypal.message || '')))
+        fail(409, 'PayPal Transaction Search is not turned on yet. In the PayPal developer dashboard open the "4Leaf Store" app, tick "Transaction search" under Features, and save. It can take a few hours to start working.');
+      throw e;
+    }
+    pages = r.total_pages || 1;
+    for (const d of r.transaction_details || []) items.push(d);
+    page++;
+  } while (page <= pages && page <= 10);
+
+  for (const d of items) {
+    const t = d.transaction_info || {};
+    if (!t.transaction_id) continue;
+    seen++;
+    const row = { id: t.transaction_id, date: t.transaction_initiation_date || t.transaction_updated_date, code: t.transaction_event_code || '',
+      gross: cents(t.transaction_amount?.value), fee: cents(t.fee_amount?.value), cur: t.transaction_amount?.currency_code || 'USD',
+      status: t.transaction_status || '', ref: t.paypal_reference_id || null, refType: t.paypal_reference_id_type || '' };
+    // Backfill: payments and refunds the ledger missed (Leafious before Dec 2026 fix).
+    const have = await env.DB.prepare('SELECT 1 FROM transactions WHERE paypal_transaction_id = ?').bind(row.id).first();
+    if (!have && row.status === 'S' && row.gross > 0 && row.ref && /^I-/.test(row.ref)) {
+      try {
+        const sub = await pp(env, 'GET', '/v1/billing/subscriptions/' + encodeURIComponent(row.ref));
+        const pay = { id: row.id, date: row.date, gross: row.gross, fee: Math.abs(row.fee), currency: row.cur, status: 'completed' };
+        const lic = await env.DB.prepare('SELECT * FROM licenses WHERE license_key = ?').bind(sub.custom_id || '').first();
+        if (!lic && await recordSubscriptionPayment(env, sub, pay, 'backfill')) added++;
+      } catch (e) { console.error('backfill', row.id, e.message); }
+    } else if (!have && row.status === 'S' && row.gross < 0 && /^T11/.test(row.code) && row.ref) {
+      const sale = await env.DB.prepare('SELECT * FROM transactions WHERE paypal_transaction_id = ?').bind(row.ref).first();
+      if (sale) {
+        const g = Math.abs(row.gross), f = Math.abs(row.fee);
+        await insertRefund(env, sale, row.id, row.date, g, f, g - f, 'completed', {});
+        await env.DB.prepare('UPDATE transactions SET status = ? WHERE id = ?').bind((await updateRefundTotals(env, sale)) >= sale.gross_amount ? 'refunded' : 'partially_refunded', sale.id).run();
+        added++;
+      }
+    }
+    const matched = await env.DB.prepare('SELECT 1 FROM transactions WHERE paypal_transaction_id = ?').bind(row.id).first();
+    if (matched) await env.DB.prepare('UPDATE transactions SET reconciled_at = ? WHERE paypal_transaction_id = ?').bind(now(), row.id).run();
+    const item = (d.cart_info?.item_details || []).map(i => i.item_name).filter(Boolean).join('; ').slice(0, 200) || null;
+    await env.DB.prepare(`INSERT INTO paypal_activity (transaction_id, date, event_code, gross, fee, currency, status, reference_id, payer_email, item, matched)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(transaction_id) DO UPDATE SET status = excluded.status, gross = excluded.gross, fee = excluded.fee, matched = excluded.matched`)
+      .bind(row.id, row.date, row.code, row.gross, row.fee, row.cur, row.status, row.ref, d.payer_info?.email_address || null, item, matched ? 1 : 0).run();
+  }
+  await setSetting(env, 'paypal-sync:last', now());
+  return json({ ok: true, month, rows: seen, added });
+}
+
+// ---------- owner entries, filings, receipts ----------
+async function manualEntry(req, env) {
+  const b = await body(req);
+  if (!validDay(b.date)) fail(400, 'Pick a date.');
+  const program = String(b.program || '').toLowerCase();
+  if (!/^[a-z0-9-]{1,40}$/.test(program)) fail(400, 'Pick a program.');
+  const kind = b.kind === 'refund' ? 'refund' : 'sale';
+  const gross = cents(b.gross), fee = cents(b.fee || 0), tax = cents(b.sales_tax || 0);
+  if (!(gross > 0)) fail(400, 'Enter the amount.');
+  const id = 'MAN-' + b.date.replace(/-/g, '') + '-' + b64url(crypto.getRandomValues(new Uint8Array(6)));
+  await recordLedger(env, { date: b.date + 'T18:00:00Z', id, kind, product_id: program, plan_type: String(b.plan || 'other').slice(0, 30),
+    email: b.email ? cleanEmail(b.email) : null, state: String(b.state || '').slice(0, 40) || null, country: String(b.country || '').slice(0, 2).toUpperCase() || usCountry(b.state),
+    gross, fee, net: gross - fee, status: 'completed', source: 'manual', sales_tax: tax, note: String(b.note || '').slice(0, 300) || null });
+  return json({ ok: true, id });
+}
+async function deleteManualEntry(req, env) {
+  const b = await body(req);
+  const r = await env.DB.prepare("DELETE FROM transactions WHERE paypal_transaction_id = ? AND source = 'manual'").bind(String(b.id || '')).run();
+  if (!r.meta.changes) fail(404, 'Only entries you added by hand can be deleted.');
+  return json({ ok: true });
+}
+async function saveFiling(req, env) {
+  const b = await body(req);
+  const period = String(b.period || '').slice(0, 20), form = String(b.form || '').slice(0, 60);
+  if (!/^\d{4}/.test(period) || !form) fail(400, 'Missing period or form.');
+  if (b.delete) { await env.DB.prepare('DELETE FROM tax_filings WHERE period = ? AND form = ?').bind(period, form).run(); return json({ ok: true }); }
+  const status = ['todo', 'done', 'not_needed'].includes(b.status) ? b.status : 'todo';
+  await env.DB.prepare(`INSERT INTO tax_filings (period, form, due_date, status, filed_at, amount, note) VALUES (?,?,?,?,?,?,?)
+      ON CONFLICT(period, form) DO UPDATE SET due_date = excluded.due_date, status = excluded.status, filed_at = excluded.filed_at, amount = excluded.amount, note = excluded.note`)
+    .bind(period, form, validDay(b.due_date) ? b.due_date : null, status, status === 'done' ? (validDay(b.filed_at) ? b.filed_at : localDay(now(), TZ(env))) : null,
+      b.amount ? cents(b.amount) : null, String(b.note || '').slice(0, 300) || null).run();
+  return json({ ok: true });
+}
+async function receipt(url, env) {
+  const r = await env.DB.prepare('SELECT * FROM transactions WHERE paypal_transaction_id = ?').bind(String(url.searchParams.get('id') || '')).first();
+  if (!r) fail(404, 'Not found.');
+  const { raw, ...row } = r;
+  return json({ seller: { name: BRAND, location: HOME.location, website: SITE.replace('https://', '') }, row: { ...row, day: localDay(r.date, TZ(env)), program_name: programName(r.product_id) } });
 }

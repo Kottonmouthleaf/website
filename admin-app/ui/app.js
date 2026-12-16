@@ -49,7 +49,7 @@
   function drawTabs() {
     const b = (id, icon, name, extra) => '<button data-tab="' + esc(id) + '"' + (id === current ? ' class="on"' : '') + '><span>' + icon + '</span><span>' + esc(name) + '</span>' + (extra || '') + '</button>';
     $('tabs').innerHTML = '<div class="group">Programs</div>' + PRODUCTS.map(p => b(p.id, esc(p.icon || '•'), p.name, pill(p))).join('') + (PRODUCTS.some(p => p.id === 'ringside') ? '' : b('ringside', '🥊', 'Ringside')) +
-      '<div class="group">Business</div>' + b('store', '🛒', 'Store & PayPal') + b('taxes', '🧾', 'Taxes & sales');
+      '<div class="group">Business</div>' + b('store', '🛒', 'Store & PayPal') + b('taxes', '🧾', 'Tax & Compliance');
   }
   $('tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
   function go(id) { current = id; location.hash = id; drawTabs(); render(); }
@@ -76,7 +76,7 @@
 
   // ---------- one-time unlocks ----------
   function storeLogin() {
-    main.innerHTML = '<h1>Sign in once</h1><div class="panel" style="max-width:520px"><p class="muted small">Type your 4Leaf owner password. It opens everything in this app: the store, taxes and Ringside. This app remembers it on this PC, locked to your Windows account, so you won\'t need it again.</p>' +
+    main.innerHTML = '<h1>Sign in once</h1><div class="panel" style="max-width:520px"><p class="muted small">Type your 4Leaf owner password. It opens everything in this app: the store, Tax & Compliance and Ringside. This app remembers it on this PC, locked to your Windows account, so you won\'t need it again.</p>' +
       '<label class="field">Owner password<input id="pw" type="password" autofocus></label><div id="m" hidden></div><button class="btn" id="go">Sign in</button></div>';
     const goBtn = $('go');
     $('pw').onkeydown = e => { if (e.key === 'Enter') goBtn.click(); };
@@ -146,35 +146,226 @@
     busy($('connect'), $('m'), async () => { msg($('m'), 'Connecting…'); await store('/admin/connect-paypal', { json: {} }); await storeView(); msg($('m'), 'PayPal payment alerts are connected.'); });
   }
 
-  // ---------- Taxes & sales ----------
+  // ---------- Tax & Compliance ----------
+  // One ledger for every program (tagged by program), Schedule C totals, quarters, state
+  // nexus, Illinois sales tax, the 1099-K check against PayPal, filings and exports.
+  const TX = { sub: 'overview', program: 'all', year: new Date().getFullYear(), period: 'year', from: '', to: '', q: '' };
+  const cts = c => money((Number(c) || 0) / 100);
+  const pad2 = n => String(n).padStart(2, '0');
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function txRange() {
+    const y = TX.year, p = TX.period, last = m => new Date(Date.UTC(y, m, 0)).getUTCDate();
+    if (p === 'custom' && TX.from && TX.to) return [TX.from, TX.to];
+    let m = p.match(/^q([1-4])$/);
+    if (m) { const q = +m[1]; return [`${y}-${pad2(q * 3 - 2)}-01`, `${y}-${pad2(q * 3)}-${last(q * 3)}`]; }
+    m = p.match(/^irs([1-4])$/);
+    if (m) return [[`${y}-01-01`, `${y}-03-31`], [`${y}-04-01`, `${y}-05-31`], [`${y}-06-01`, `${y}-08-31`], [`${y}-09-01`, `${y}-12-31`]][+m[1] - 1];
+    m = p.match(/^m(\d{1,2})$/);
+    if (m) return [`${y}-${pad2(m[1])}-01`, `${y}-${pad2(m[1])}-${last(+m[1])}`];
+    return [`${y}-01-01`, `${y}-12-31`];
+  }
+  const txQuery = extra => { const [from, to] = txRange(); return '?' + new URLSearchParams(Object.assign({ from, to, program: TX.program }, extra || {})).toString(); };
+  async function download(path, name) {
+    const res = await local('/local/store' + path, { raw: true });
+    const cd = res.headers.get('Content-Disposition') || '', fn = (cd.match(/filename="([^"]+)"/) || [])[1] || name;
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: fn });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  const card = (label, value, sub) => '<div class="card"><div class="muted small">' + label + '</div><div class="big">' + value + '</div>' + (sub ? '<div class="muted small">' + sub + '</div>' : '') + '</div>';
+  const pillOf = st => ({ home: '<span class="pill live">Home state</span>', over: '<span class="pill bad">Over: register</span>', watch: '<span class="pill warn">Watch</span>', no_tax: '<span class="pill off">No sales tax</span>' }[st] || '<span class="pill off">Fine</span>');
+
   async function taxesView() {
-    let year = new Date().getFullYear();
-    const show = async () => {
-      const d = await store('/admin/taxes?year=' + encodeURIComponent(year));
-      const prods = Object.values(d.products);
-      const cols = prods.map(p => '<th class="num">' + esc(p.name) + '</th>').join('') + '<th class="num">Store total</th>';
-      const line = (label, key) => '<tr' + (key === 'net' ? ' class="total"' : '') + '><td>' + label + '</td>' + prods.map(p => '<td class="num">' + money(p[key]) + '</td>').join('') + '<td class="num">' + money(d.total[key]) + '</td></tr>';
-      const count = (label, key) => '<tr><td class="muted small">' + label + '</td>' + prods.map(p => '<td class="num muted small">' + esc(p[key]) + '</td>').join('') + '<td class="num muted small">' + esc(d.total[key]) + '</td></tr>';
-      main.innerHTML = '<h1 class="no-print">Taxes &amp; sales</h1><div class="row no-print" style="margin-bottom:1rem"><label class="field" style="flex-direction:row;align-items:center;margin:0">Tax year&nbsp;<select id="year">' +
-        d.years.slice().reverse().map(y => '<option' + (y === d.year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>' +
-        '<button class="btn sm" id="print">Print / save Schedule C summary as PDF</button><button class="btn ghost sm" id="csv">Download all transactions (CSV)</button></div><div id="m" class="no-print" hidden></div>' +
-        '<div class="panel"><div style="display:none" class="print-only"><b>4Leaf Software &amp; Development</b></div><h2>Schedule C summary, ' + esc(d.year) + '</h2>' +
-        '<p class="muted small">Online store sales through PayPal, from 4leafsoftware.com records. Dates follow ' + esc(d.timezone.replace('_', ' ')) + ' time. Amounts are from PayPal\'s own fee breakdown for each payment.</p>' +
-        '<div class="table-wrap"><table><thead><tr><th></th>' + cols + '</tr></thead><tbody>' +
-        line('Part I, Line 1: Gross receipts', 'gross_receipts') + line('Part I, Line 2: Returns &amp; refunds', 'refunds') + line('Part II, Line 10: Commissions &amp; fees (PayPal)', 'paypal_fees') +
-        line('Store net', 'net') + count('Payments', 'sales') + count('Refunds', 'refund_count') + '</tbody></table></div>' +
-        '<p class="muted small">Line 10 is PayPal\'s processing fees, minus any fees PayPal gave back on refunds. "Store net" is store income after refunds and PayPal fees only; your other business expenses go on the rest of Schedule C. ' +
-        'Leafious subscriptions aren\'t in this ledger: use your PayPal statement for those. This is a record-keeping report, not tax advice. Check it against your PayPal annual statement and give it to your tax preparer.</p></div>';
-      document.title = '4Leaf Schedule C summary ' + d.year;
-      $('year').onchange = () => { year = $('year').value; show().catch(e => msg($('m'), e.message, true)); };
-      $('print').onclick = () => window.print();
-      busy($('csv'), $('m'), async () => {
-        const res = await local('/local/store/admin/transactions.csv?year=' + encodeURIComponent(year), { raw: true });
-        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: '4leaf-transactions-' + year + '.csv' });
-        document.body.appendChild(a); a.click(); a.remove();
-      });
+    document.title = '4Leaf Admin · Tax & Compliance';
+    const [from, to] = txRange();
+    const d = await store('/admin/tax/center' + txQuery());
+    const progName = id => (d.program_list.find(x => x.id === id) || { name: id }).name;
+    const label = TX.program === 'all' ? 'All programs' : progName(TX.program);
+    const periodOpts = [['year', 'Whole year'], ['q1', 'Q1 (Jan to Mar)'], ['q2', 'Q2 (Apr to Jun)'], ['q3', 'Q3 (Jul to Sep)'], ['q4', 'Q4 (Oct to Dec)'],
+      ['irs1', 'IRS period 1 (Jan 1 to Mar 31)'], ['irs2', 'IRS period 2 (Apr 1 to May 31)'], ['irs3', 'IRS period 3 (Jun 1 to Aug 31)'], ['irs4', 'IRS period 4 (Sep 1 to Dec 31)'],
+      ...MONTHS.map((n, i) => ['m' + (i + 1), n]), ['custom', 'Custom dates']];
+    const subs = [['overview', 'Overview'], ['ledger', 'Ledger'], ['quarters', 'Quarters'], ['states', 'States'], ['illinois', 'Illinois sales tax'], ['forms', 'Forms & records'], ['exports', 'Exports']];
+    main.innerHTML = '<h1 class="no-print">Tax &amp; Compliance</h1>' +
+      '<div class="panel no-print filters"><div class="row">' +
+      '<label class="field inline">Program<select id="tx-prog"><option value="all">All programs</option>' + d.program_list.map(p => '<option value="' + esc(p.id) + '"' + (p.id === TX.program ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
+      '<label class="field inline">Year<select id="tx-year">' + d.years.slice().reverse().map(y => '<option' + (y === TX.year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>' +
+      '<label class="field inline">Period<select id="tx-period">' + periodOpts.map(([v, n]) => '<option value="' + v + '"' + (v === TX.period ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
+      '<span id="tx-custom"' + (TX.period === 'custom' ? '' : ' hidden') + '><label class="field inline">From<input type="date" id="tx-from" value="' + esc(TX.from || from) + '"></label><label class="field inline">To<input type="date" id="tx-to" value="' + esc(TX.to || to) + '"></label><button class="btn sm" id="tx-apply">Show</button></span>' +
+      '</div><div class="muted small">Showing <b>' + esc(label) + '</b>, ' + esc(date(from + 'T12:00:00Z')) + ' to ' + esc(date(to + 'T12:00:00Z')) + ' (' + esc(d.range.timezone.replace('_', ' ')) + ' time).</div></div>' +
+      '<div class="subtabs no-print">' + subs.map(([id, n]) => '<button data-sub="' + id + '"' + (id === TX.sub ? ' class="on"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
+      '<div id="m" class="no-print" hidden></div><div id="tx-body"></div>';
+    const reload = () => taxesView().catch(e => msg($('m'), e.message, true));
+    $('tx-prog').onchange = () => { TX.program = $('tx-prog').value; reload(); };
+    $('tx-year').onchange = () => { TX.year = +$('tx-year').value; TX.from = TX.to = ''; reload(); };
+    $('tx-period').onchange = () => { TX.period = $('tx-period').value; if (TX.period === 'custom') { $('tx-custom').hidden = false; return; } reload(); };
+    if ($('tx-apply')) $('tx-apply').onclick = () => { TX.from = $('tx-from').value; TX.to = $('tx-to').value; if (TX.from && TX.to) { TX.year = +TX.from.slice(0, 4); reload(); } };
+    main.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { TX.sub = b.dataset.sub; reload(); });
+    const body = $('tx-body'), m = $('m');
+    const subView = { overview: txOverview, ledger: txLedger, quarters: txQuarters, states: txStates, illinois: txIllinois, forms: txForms, exports: txExports }[TX.sub] || txOverview;
+    await subView(d, body, m, reload, { from, to, label, progName });
+  }
+
+  function txOverview(d, body, m, reload, ctx) {
+    const t = d.totals, sc = d.schedule_c;
+    const progRows = d.programs.slice().sort((a, b) => b.gross_receipts - a.gross_receipts).map(g => '<tr><td><b>' + esc(g.name) + '</b></td><td class="num">' + cts(g.gross_receipts) + '</td><td class="num">' + cts(g.refunds) +
+      '</td><td class="num">' + cts(g.merchant_fees) + '</td><td class="num">' + cts(g.net_income) + '</td><td class="num">' + cts(g.sales_tax) + '</td><td class="num">' + g.sales + '</td><td class="no-print"><button class="link" data-prog-csv="' + esc(g.key) + '">CSV</button> · <button class="link" data-prog-show="' + esc(g.key) + '">Show only</button></td></tr>').join('');
+    const maxM = Math.max(1, ...d.months.map(x => x.gross_receipts));
+    const monthRows = d.months.map(x => '<tr><td>' + esc(MONTHS[+x.key.slice(5) - 1] + ' ' + x.key.slice(0, 4)) + '</td><td style="width:45%"><div class="bar"><i style="width:' + Math.round(100 * Math.max(0, x.gross_receipts) / maxM) + '%"></i></div></td><td class="num">' + cts(x.gross_receipts) + '</td><td class="num">' + cts(x.net_income) + '</td></tr>').join('');
+    const freeCount = list => list.reduce((s, x) => s + x.n, 0);
+    const openDisputes = d.disputes.filter(x => !/RESOLVED|CLOSED/i.test(x.status || ''));
+    body.innerHTML = '<div class="panel"><div class="print-only"><b>4Leaf Software &amp; Development</b>, ' + esc(ctx.label) + ', ' + esc(ctx.from) + ' to ' + esc(ctx.to) + '</div><h2>Schedule C summary</h2>' +
+      '<div class="cards">' + card('Gross receipts', cts(t.gross_receipts), esc(sc.gross)) + card('Refunds', cts(t.refunds), esc(sc.refunds)) + card('Net receipts', cts(t.net_receipts), esc(sc.net_receipts)) +
+      card('Merchant fees', cts(t.merchant_fees), esc(sc.fees)) + card('Net income', '<b>' + cts(t.net_income) + '</b>', 'After refunds and PayPal fees') + card('Sales tax collected', cts(t.sales_tax), 'Owed to Illinois. Not income, not in gross') + '</div>' +
+      '<p class="muted small">' + t.sales + ' payments, ' + t.refund_count + ' refunds. Total money collected including tax: ' + cts(t.collected) + '. Amounts come from PayPal\'s own fee breakdown for each payment. Only your store and program income is here; your other business costs go on the rest of Schedule C.</p>' +
+      '<div class="row no-print"><button class="btn sm" id="print">Print / save as PDF</button><button class="btn ghost sm" id="csv-all">Download these transactions (CSV)</button></div></div>' +
+      '<div class="panel"><h2>By program</h2><div class="table-wrap"><table><thead><tr><th>Program</th><th class="num">Gross receipts</th><th class="num">Refunds</th><th class="num">PayPal fees</th><th class="num">Net income</th><th class="num">Sales tax</th><th class="num">Payments</th><th class="no-print"></th></tr></thead><tbody>' +
+      (progRows || '<tr><td colspan="8" class="muted">No payments in this period.</td></tr>') + '</tbody></table></div><p class="muted small">Every ledger entry is tagged with its program. "CSV" downloads just that program\'s paperwork for this period.</p></div>' +
+      '<div class="panel"><h2>By month</h2><div class="table-wrap"><table><thead><tr><th>Month</th><th></th><th class="num">Gross receipts</th><th class="num">Net income</th></tr></thead><tbody>' + (monthRows || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>') + '</tbody></table></div></div>' +
+      '<div class="panel"><h2>Not income (for your records)</h2><p class="muted small">Free codes: ' + freeCount(d.not_income.free_codes) + '. Free downloads: ' + freeCount(d.not_income.free_downloads) + '. Beta devices and free trials aren\'t sales, so they aren\'t in the totals above.</p>' +
+      (openDisputes.length ? '<div class="notice err">' + openDisputes.length + ' open PayPal dispute(s): ' + openDisputes.map(x => esc(progName(x.product_id) || '?') + ' ' + cts(x.amount) + ' (' + esc(x.reason || '') + ')').join(', ') + '. Answer them in PayPal\'s Resolution Center.</div>' : '<p class="muted small">No open PayPal disputes.</p>') + '</div>';
+    function progName(id) { return ctx.progName(id); }
+    $('print').onclick = () => window.print();
+    busy($('csv-all'), m, () => download('/admin/tax/export.csv' + txQuery({ kind: 'transactions' }), 'transactions.csv'));
+    body.querySelectorAll('[data-prog-csv]').forEach(b => b.onclick = () => download('/admin/tax/export.csv' + txQuery({ kind: 'transactions', program: b.dataset.progCsv }), 'transactions.csv').catch(e => msg(m, e.message, true)));
+    body.querySelectorAll('[data-prog-show]').forEach(b => b.onclick = () => { TX.program = b.dataset.progShow; reload(); });
+  }
+
+  async function txLedger(d, body, m, reload, ctx) {
+    body.innerHTML = '<div class="panel"><div class="row"><h2 style="margin:0">Ledger</h2><input id="tx-q" placeholder="Search email, PayPal ID, state…" value="' + esc(TX.q) + '" style="max-width:300px;margin-left:auto"><button class="btn sm" id="tx-search">Search</button></div>' +
+      '<p class="muted small">Every money movement for ' + esc(ctx.label.toLowerCase()) + ', newest first. Refunds show as minus.</p><div id="tx-rows"><p class="muted">Loading…</p></div></div>' +
+      '<div class="panel"><h2>Add an entry by hand</h2><p class="muted small">Only for money that didn\'t go through PayPal on the website (for example a cash sale). PayPal payments are added automatically.</p>' +
+      '<div class="grid-3"><label class="field">Date<input type="date" id="me-date"></label><label class="field">Program<select id="me-prog">' + d.program_list.map(p => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('') + '</select></label>' +
+      '<label class="field">Type<select id="me-kind"><option value="sale">Sale</option><option value="refund">Refund</option></select></label>' +
+      '<label class="field">Amount received ($, incl. any tax)<input id="me-gross" inputmode="decimal"></label><label class="field">Fee ($)<input id="me-fee" inputmode="decimal" value="0"></label><label class="field">Sales tax in that amount ($)<input id="me-tax" inputmode="decimal" value="0"></label>' +
+      '<label class="field">Customer state<input id="me-state" placeholder="Illinois"></label><label class="field">Customer email<input id="me-email"></label><label class="field">Note<input id="me-note"></label></div>' +
+      '<div id="me-m" hidden></div><button class="btn sm" id="me-add">Add to ledger</button></div><div id="receipt" class="receipt print-only"></div>';
+    if (TX.program !== 'all') $('me-prog').value = TX.program;
+    const load = async () => {
+      const r = await store('/admin/tax/transactions' + txQuery({ q: TX.q }));
+      $('tx-rows').innerHTML = '<div class="table-wrap"><table><thead><tr><th>Date</th><th>Program</th><th>Type</th><th class="num">Total</th><th class="num">Tax</th><th class="num">Fee</th><th class="num">Net</th><th>Customer</th><th>PayPal ID</th><th class="no-print"></th></tr></thead><tbody>' +
+        (r.rows.map(x => { const s = x.kind === 'refund' ? -1 : 1; return '<tr><td>' + esc(x.day) + '</td><td><b>' + esc(x.program_name) + '</b> <span class="muted small">' + esc(x.plan_type || '') + '</span></td><td>' + esc(x.kind) + (x.status !== 'completed' ? ' <span class="muted small">' + esc(x.status) + '</span>' : '') +
+          '</td><td class="num">' + cts(s * x.gross_amount) + '</td><td class="num">' + cts(s * (x.sales_tax || 0)) + '</td><td class="num">' + cts(s * x.paypal_fee) + '</td><td class="num">' + cts(s * x.net_amount) + '</td><td>' + esc(x.customer_state || '') +
+          ' <span class="muted small">' + esc(x.customer_email || '') + '</span></td><td class="small mono">' + esc(x.paypal_transaction_id) + '</td><td class="no-print"><button class="link" data-receipt="' + esc(x.paypal_transaction_id) + '">Receipt</button>' +
+          (x.source === 'manual' ? ' · <button class="link" data-del="' + esc(x.paypal_transaction_id) + '">Delete</button>' : '') + '</td></tr>'; }).join('') || '<tr><td colspan="10" class="muted">Nothing in this period.</td></tr>') + '</tbody></table></div>';
     };
-    await show();
+    await load();
+    $('tx-search').onclick = () => { TX.q = $('tx-q').value.trim(); load().catch(e => msg(m, e.message, true)); };
+    $('tx-q').onkeydown = e => { if (e.key === 'Enter') $('tx-search').click(); };
+    busy($('me-add'), $('me-m'), async () => {
+      await store('/admin/tax/entry', { json: { date: $('me-date').value, program: $('me-prog').value, kind: $('me-kind').value, gross: $('me-gross').value, fee: $('me-fee').value,
+        sales_tax: $('me-tax').value, state: $('me-state').value, email: $('me-email').value, note: $('me-note').value } });
+      msg($('me-m'), 'Added.'); await load();
+    });
+    body.onclick = async e => {
+      const rc = e.target.closest('[data-receipt]'), del = e.target.closest('[data-del]');
+      try {
+        if (rc) {
+          const r = await store('/admin/tax/receipt?id=' + encodeURIComponent(rc.dataset.receipt)), x = r.row, s = x.kind === 'refund' ? -1 : 1;
+          $('receipt').innerHTML = '<h2>' + (x.kind === 'refund' ? 'Refund receipt' : 'Receipt') + '</h2><p><b>' + esc(r.seller.name) + '</b><br>' + esc(r.seller.location) + '<br>' + esc(r.seller.website) + '</p>' +
+            '<table class="kv"><tbody><tr><td>Date</td><td>' + esc(x.day) + '</td></tr><tr><td>Customer</td><td>' + esc(x.customer_email || '') + '</td></tr><tr><td>Item</td><td>' + esc(x.program_name) + ' (' + esc(x.plan_type || '') + ')</td></tr>' +
+            '<tr><td>Price</td><td>' + cts(s * (x.gross_amount - (x.sales_tax || 0))) + '</td></tr>' + (x.sales_tax ? '<tr><td>Illinois sales tax</td><td>' + cts(s * x.sales_tax) + '</td></tr>' : '') +
+            '<tr><td><b>Total</b></td><td><b>' + cts(s * x.gross_amount) + '</b></td></tr><tr><td>Paid with</td><td>PayPal, transaction ' + esc(x.paypal_transaction_id) + '</td></tr></tbody></table>';
+          document.body.classList.add('printing-receipt'); window.print(); document.body.classList.remove('printing-receipt');
+        }
+        if (del && confirm('Delete this hand-entered ledger entry?')) { await store('/admin/tax/entry/delete', { json: { id: del.dataset.del } }); await load(); }
+      } catch (err) { msg(m, err.message, true); }
+    };
+  }
+
+  function txQuarters(d, body, m, reload) {
+    const done = (period, form) => d.filings.find(f => f.period === period && f.form === form && f.status === 'done');
+    const row = (q, extra) => '<tr><td><b>' + esc(q.name) + '</b> <span class="muted small">' + esc(q.from) + ' to ' + esc(q.to) + '</span></td><td class="num">' + cts(q.gross_receipts) + '</td><td class="num">' + cts(q.refunds) + '</td><td class="num">' + cts(q.merchant_fees) + '</td><td class="num"><b>' + cts(q.net_income) + '</b></td>' + (extra || '') + '</tr>';
+    const head = extra => '<thead><tr><th></th><th class="num">Gross receipts</th><th class="num">Refunds</th><th class="num">PayPal fees</th><th class="num">Net income</th>' + (extra || '') + '</tr></thead>';
+    body.innerHTML = '<div class="panel"><h2>Calendar quarters, ' + d.range.year + '</h2><div class="table-wrap"><table>' + head() + '<tbody>' + d.quarters.map(q => row(q)).join('') + '</tbody></table></div></div>' +
+      '<div class="panel"><h2>IRS estimated-tax periods, ' + d.range.year + '</h2><p class="muted small">The IRS splits the year differently from calendar quarters. Pay estimated tax (Form 1040-ES) on each period\'s profit by its due date. Your tax preparer can tell you how much to pay.</p><div class="table-wrap"><table>' +
+      head('<th>Due</th><th class="no-print">Paid?</th>') + '<tbody>' + d.irs_periods.map((q, i) => { const key = d.range.year + '-P' + (i + 1), f = done(key, '1040-ES');
+        return row(q, '<td>' + esc(q.due) + '</td><td class="no-print">' + (f ? '<span class="ok">Paid ' + esc(f.filed_at || '') + '</span> <button class="link" data-undo="' + key + '">undo</button>' : '<button class="btn ghost sm" data-paid="' + key + '" data-due="' + esc(q.due) + '">Mark paid</button>') + '</td>'); }).join('') + '</tbody></table></div></div>';
+    body.onclick = async e => {
+      const b = e.target.closest('[data-paid],[data-undo]'); if (!b) return;
+      try { await store('/admin/tax/filings', { json: b.dataset.paid ? { period: b.dataset.paid, form: '1040-ES', due_date: b.dataset.due, status: 'done' } : { period: b.dataset.undo, form: '1040-ES', status: 'todo' } }); reload(); }
+      catch (err) { msg(m, err.message, true); }
+    };
+  }
+
+  function txStates(d, body) {
+    const k = c => '$' + Math.round(c / 100).toLocaleString();
+    const nexusRows = d.nexus.map(n => '<tr><td><b>' + esc(n.state) + '</b>' + (n.note ? '<div class="muted small">' + esc(n.note) + '</div>' : '') + '</td><td class="num">' + k(n.usd12) + '<div class="muted small">' + n.tx12 + ' sales</div></td><td class="num">' + k(n.usdCY) + '</td><td class="num">' + k(n.usdPY) + '</td><td>' +
+      (n.threshold_usd ? '$' + n.threshold_usd.toLocaleString() + (n.threshold_tx ? (n.both ? ' and ' : ' or ') + n.threshold_tx + ' sales' : '') : (n.threshold_usd === 0 ? 'none' : '')) +
+      '</td><td style="width:18%"><div class="bar' + (n.status === 'over' ? ' bad' : n.status === 'watch' ? ' warn' : '') + '"><i style="width:' + Math.min(100, Math.round(n.ratio * 100)) + '%"></i></div></td><td>' + pillOf(n.status) + '</td></tr>').join('');
+    const st = d.states.slice().sort((a, b) => b.gross_receipts - a.gross_receipts).map(s => '<tr><td>' + esc(s.key) + '</td><td class="num">' + s.sales + '</td><td class="num">' + cts(s.gross_receipts) + '</td><td class="num">' + cts(s.sales_tax) + '</td></tr>').join('');
+    const ct = d.countries.map(s => '<tr><td>' + esc(s.key) + '</td><td class="num">' + s.sales + '</td><td class="num">' + cts(s.gross_receipts) + '</td></tr>').join('');
+    body.innerHTML = '<div class="panel"><h2>Sales tax nexus (all programs)</h2><p class="muted small">Once your sales into another state pass its limit, you have to register and collect that state\'s tax (if it taxes software). <b>Watch</b> starts at 70%. Illinois is your home state, so you collect there from the first sale. Limits as of Aug 2026; check a state\'s own site before registering.</p>' +
+      '<div class="table-wrap"><table><thead><tr><th>State</th><th class="num">Last 12 months</th><th class="num">This year</th><th class="num">Last year</th><th>Limit</th><th></th><th>Status</th></tr></thead><tbody>' + (nexusRows || '<tr><td colspan="7" class="muted">No sales with a state yet.</td></tr>') + '</tbody></table></div></div>' +
+      '<div class="panel"><h2>Sales by state (this period)</h2><div class="table-wrap"><table><thead><tr><th>State</th><th class="num">Payments</th><th class="num">Gross receipts</th><th class="num">Sales tax</th></tr></thead><tbody>' + (st || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>') + '</tbody></table></div>' +
+      (ct ? '<h3>Outside the US</h3><div class="table-wrap"><table><thead><tr><th>Country</th><th class="num">Payments</th><th class="num">Gross receipts</th></tr></thead><tbody>' + ct + '</tbody></table></div>' : '') + '</div>';
+  }
+
+  function txIllinois(d, body, m, reload) {
+    const t = d.tax;
+    const rows = d.illinois_months.map(x => '<tr><td>' + esc(MONTHS[+x.key.slice(5) - 1] + ' ' + x.key.slice(0, 4)) + '</td><td class="num">' + cts(x.gross_receipts) + '</td><td class="num">' + cts(x.refunds) + '</td><td class="num">' + cts(x.net_receipts) + '</td><td class="num"><b>' + cts(x.sales_tax) + '</b></td><td class="num">' + x.sales + '</td></tr>').join('');
+    body.innerHTML = '<div class="panel"><h2>Illinois sales tax</h2>' +
+      (t.enabled ? '<div class="notice"><b class="ok">Collecting</b> ' + esc(t.rate) + '% from Illinois buyers (Illinois Account ID ' + esc(t.account_id) + ').</div>' : '<div class="notice err"><b>Not collecting yet.</b> Turn this on once you\'re registered with the Illinois Department of Revenue (Form REG-1 on MyTax Illinois) and have your Illinois Account ID.</div>') +
+      '<p class="muted small">Illinois taxes downloaded software. You sell from ' + esc(t.location) + ', so every Illinois buyer pays your local rate, which is ' + esc(t.default_rate) + '% (6.25% state, 1.75% Cook County, 0.50% Lansing, 1.25% transit). Buyers in other states pay nothing. The tax is added at checkout for Gearleaf and Leafious and is kept out of your gross receipts.</p>' +
+      '<div class="grid-3"><label class="field">Collect Illinois sales tax<select id="il-on"><option value="0">Off</option><option value="1"' + (t.enabled ? ' selected' : '') + '>On</option></select></label>' +
+      '<label class="field">Rate (%)<input id="il-rate" value="' + esc(t.rate) + '" inputmode="decimal"></label><label class="field">Illinois Account ID<input id="il-acct" value="' + esc(t.account_id) + '" placeholder="From MyTax Illinois"></label></div>' +
+      '<div id="il-m" hidden></div><div class="row"><button class="btn sm" id="il-save">Save</button><button class="btn ghost sm" data-open="https://mytax.illinois.gov/">Open MyTax Illinois</button><button class="btn ghost sm" data-open="https://mytax.illinois.gov/_/#1">Check the rate (Tax Rate Finder)</button></div></div>' +
+      '<div class="panel"><h2>For your Illinois return (Form ST-1), ' + d.range.year + '</h2><p class="muted small">Illinois sales only. Illinois tells you whether to file monthly, quarterly or yearly when you register. Add up the months your return covers.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Illinois receipts</th><th class="num">Refunds</th><th class="num">Taxable receipts</th><th class="num">Tax collected</th><th class="num">Sales</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="6" class="muted">No Illinois sales yet.</td></tr>') + '</tbody></table></div><button class="btn ghost sm" id="il-csv">Download Illinois months (CSV)</button></div>';
+    busy($('il-save'), $('il-m'), async () => {
+      await store('/admin/tax/settings', { json: { enabled: $('il-on').value === '1', rate: $('il-rate').value, account_id: $('il-acct').value } });
+      msg($('il-m'), 'Saved. Checkout uses it within a minute.'); setTimeout(reload, 800);
+    });
+    busy($('il-csv'), m, () => download('/admin/tax/export.csv?' + new URLSearchParams({ kind: 'illinois', from: d.range.year + '-01-01', to: d.range.year + '-12-31', program: 'all' }), 'illinois.csv'));
+  }
+
+  function txForms(d, body, m, reload) {
+    const k = d.form_1099k, y = d.range.year;
+    const over = k.paypal_gross / 100 > k.threshold_usd && k.paypal_count > k.threshold_tx;
+    const filings = d.filings.filter(f => f.form !== '1040-ES' || f.status !== 'done');
+    const std = [['1040-ES', y + '-P1', y + '-04-15'], ['1040-ES', y + '-P2', y + '-06-15'], ['1040-ES', y + '-P3', y + '-09-15'], ['1040-ES', y + '-P4', (y + 1) + '-01-15'],
+      ['Form 1040 with Schedule C and SE', y + '-annual', (y + 1) + '-04-15'], ['IL-1040', y + '-annual', (y + 1) + '-04-15']];
+    body.innerHTML = '<div class="panel"><h2>1099-K check, ' + y + '</h2><p class="muted small">PayPal sends a 1099-K only when a year passes <b>both</b> $' + k.threshold_usd.toLocaleString() + ' and ' + k.threshold_tx + ' payments. The income counts either way. The 1099-K shows money before refunds and fees, for everything on your PayPal account.</p>' +
+      '<table class="kv"><tbody><tr><td>PayPal says you received</td><td>' + cts(k.paypal_gross) + ' in ' + k.paypal_count + ' payments' + (k.paypal_first ? ' <span class="muted small">(' + esc(date(k.paypal_first)) + ' to ' + esc(date(k.paypal_last)) + ')</span>' : '') + '</td></tr>' +
+      '<tr><td>Your ledger (all programs)</td><td>' + cts(k.ledger_gross) + ' in ' + k.ledger_count + ' payments</td></tr>' +
+      '<tr><td>PayPal payments not in the ledger</td><td>' + (k.unmatched_count ? '<b>' + k.unmatched_count + '</b> (' + cts(k.unmatched_gross) + '). These are usually personal payments or money from outside the website. Check them in the CSV.' : 'none') + '</td></tr>' +
+      '<tr><td>Will you get a 1099-K?</td><td>' + (over ? '<b>Likely yes</b>' : 'Not so far this year') + '</td></tr><tr><td>Last checked with PayPal</td><td>' + (k.synced_at ? esc(nice(k.synced_at)) : 'never') + '</td></tr></tbody></table>' +
+      '<div id="sync-m" hidden></div><div class="row"><button class="btn sm" id="sync">Check with PayPal now (' + y + ')</button><button class="btn ghost sm" id="k-csv">Download the check (CSV)</button></div>' +
+      '<p class="muted small">This also adds any payment the ledger missed, like Leafious payments from before this tab existed.</p></div>' +
+      '<div class="panel"><h2>W-9 and 1099-NEC</h2><p class="muted small">You don\'t pay anyone through 4Leaf (no affiliates, creators or contractors), so there\'s nothing to file. If you start paying people, get a W-9 from each before paying, and file a 1099-NEC by January 31 for anyone paid over the yearly limit.</p></div>' +
+      '<div class="panel"><h2>Customer receipts</h2><p class="muted small">PayPal emails every buyer a receipt. To print or save one yourself, go to <b>Ledger</b> and click <b>Receipt</b> next to the payment.</p></div>' +
+      '<div class="panel"><h2>Filing checklist, ' + y + '</h2><div class="table-wrap"><table><thead><tr><th>Form</th><th>Period</th><th>Due</th><th>Status</th><th>Note</th><th></th></tr></thead><tbody>' +
+      (filings.map(f => '<tr><td><b>' + esc(f.form) + '</b></td><td>' + esc(f.period) + '</td><td>' + esc(f.due_date || '') + '</td><td>' + (f.status === 'done' ? '<span class="ok">Done ' + esc(f.filed_at || '') + '</span>' : f.status === 'not_needed' ? 'Not needed' : 'To do') + '</td><td class="small">' + esc(f.note || '') + '</td><td>' +
+        (f.status !== 'done' ? '<button class="link" data-f-done="' + esc(f.period) + '|' + esc(f.form) + '|' + esc(f.due_date || '') + '">Mark done</button> · ' : '') + '<button class="link" data-f-del="' + esc(f.period) + '|' + esc(f.form) + '">Remove</button></td></tr>').join('') || '<tr><td colspan="6" class="muted">Nothing yet. Add the usual deadlines below.</td></tr>') +
+      '</tbody></table></div><div class="row"><button class="btn ghost sm" id="f-std">Add the usual ' + y + ' deadlines</button></div>' +
+      '<div class="grid-3"><label class="field">Form<input id="f-form" placeholder="ST-1 (Illinois sales tax)"></label><label class="field">Period<input id="f-period" placeholder="' + y + '-12"></label><label class="field">Due date<input type="date" id="f-due"></label></div>' +
+      '<label class="field">Note<input id="f-note"></label><div id="f-m" hidden></div><button class="btn sm" id="f-add">Add</button></div>';
+    busy($('sync'), $('sync-m'), async () => {
+      const now = new Date(), last = y < now.getFullYear() ? 12 : now.getMonth() + 1;
+      let added = 0, rows = 0;
+      for (let mo = 1; mo <= last; mo++) {
+        if (y === 2026 && mo < 12) continue; // the store started in December 2026
+        msg($('sync-m'), 'Checking ' + MONTHS[mo - 1] + ' ' + y + '…');
+        const r = await store('/admin/tax/sync', { json: { month: y + '-' + pad2(mo) } });
+        added += r.added; rows += r.rows;
+      }
+      msg($('sync-m'), 'Done. PayPal listed ' + rows + ' transactions; ' + added + ' missing payment(s) added to the ledger.');
+      setTimeout(reload, 1500);
+    });
+    busy($('k-csv'), m, () => download('/admin/tax/export.csv?' + new URLSearchParams({ kind: '1099k', from: y + '-01-01', to: y + '-12-31' }), '1099k.csv'));
+    busy($('f-std'), $('f-m'), async () => { for (const [form, period, due] of std) if (!d.filings.some(f => f.form === form && f.period === period)) await store('/admin/tax/filings', { json: { form, period, due_date: due } }); reload(); });
+    busy($('f-add'), $('f-m'), async () => { await store('/admin/tax/filings', { json: { form: $('f-form').value, period: $('f-period').value, due_date: $('f-due').value, note: $('f-note').value } }); reload(); });
+    body.querySelectorAll('[data-f-done]').forEach(b => b.onclick = async () => { const [period, form, due] = b.dataset.fDone.split('|'); try { await store('/admin/tax/filings', { json: { period, form, due_date: due, status: 'done' } }); reload(); } catch (e) { msg(m, e.message, true); } });
+    body.querySelectorAll('[data-f-del]').forEach(b => b.onclick = async () => { const [period, form] = b.dataset.fDel.split('|'); try { await store('/admin/tax/filings', { json: { period, form, delete: true } }); reload(); } catch (e) { msg(m, e.message, true); } });
+  }
+
+  function txExports(d, body, m, reload, ctx) {
+    const list = [['transactions', 'Every transaction', 'One line per payment or refund, tagged with its program.'], ['programs', 'Totals by program', 'Schedule C numbers for each program.'],
+      ['months', 'Totals by month and program', ''], ['states', 'Totals by state', 'For sales tax and nexus records.'], ['illinois', 'Illinois sales by month', 'For your Illinois sales tax return (ST-1).']];
+    body.innerHTML = '<div class="panel"><h2>Exports</h2><p class="muted small">Each file covers <b>' + esc(ctx.label) + '</b>, ' + esc(ctx.from) + ' to ' + esc(ctx.to) + '. Change the program or period at the top to get a different set. Files open in Excel or Google Sheets.</p>' +
+      '<div class="table-wrap"><table><tbody>' + list.map(([k, n, h]) => '<tr><td><b>' + esc(n) + '</b><div class="muted small">' + esc(h) + '</div></td><td class="num"><button class="btn ghost sm" data-x="' + k + '">Download CSV</button></td></tr>').join('') +
+      '<tr><td><b>1099-K check</b><div class="muted small">Everything PayPal saw on your account in ' + d.range.year + ', marked in or not in the ledger. Run "Check with PayPal" on Forms &amp; records first.</div></td><td class="num"><button class="btn ghost sm" data-x="1099k">Download CSV</button></td></tr>' +
+      '<tr><td><b>Schedule C summary (PDF)</b><div class="muted small">Opens the Overview and the print window. Choose "Save as PDF".</div></td><td class="num"><button class="btn sm" id="x-pdf">Save as PDF</button></td></tr></tbody></table></div></div>';
+    body.querySelectorAll('[data-x]').forEach(b => busy(b, m, () => download('/admin/tax/export.csv' + txQuery({ kind: b.dataset.x }), b.dataset.x + '.csv')));
+    $('x-pdf').onclick = async () => { TX.sub = 'overview'; await taxesView(); setTimeout(() => window.print(), 300); };
   }
 
   // ---------- a program's tab ----------
