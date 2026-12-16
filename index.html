@@ -194,7 +194,7 @@
           }
           return '<span class="btn btn-disabled">' + name + ' — invite only</span>';
         }).join('');
-        const badge = p.trial && anyLive ? p.trial.badge : allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
+        const badge = (p.trial && anyLive) || allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
         return { badge, html: (caption ? '<p class="beta-caption">' + caption + '</p>' : '') + '<div class="platform-btns">' + btns + '</div>' };
       }
 
