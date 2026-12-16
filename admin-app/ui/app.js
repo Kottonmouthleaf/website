@@ -61,7 +61,6 @@
       if (id !== current) return;
       if (e instanceof Need && e.message === 'needlogin') return storeLogin();
       if (e instanceof Need && e.message === 'needkey') return keyUnlock();
-      if (e instanceof Need && e.message === 'needringside') return ringsideLogin();
       main.innerHTML = '<div class="notice err">' + esc(e.message) + '</div><button class="btn ghost" id="retry">Try again</button>';
       $('retry').onclick = render;
     }
@@ -76,14 +75,14 @@
 
   // ---------- one-time unlocks ----------
   function storeLogin() {
-    main.innerHTML = '<h1>Sign in once</h1><div class="panel" style="max-width:520px"><p class="muted small">Type your 4Leaf owner password (the website\'s ADMIN_PASSWORD). This app remembers it on this PC, locked to your Windows account, so you won\'t need it again.</p>' +
+    main.innerHTML = '<h1>Sign in once</h1><div class="panel" style="max-width:520px"><p class="muted small">Type your 4Leaf owner password. It opens everything in this app: the store, taxes and Ringside. This app remembers it on this PC, locked to your Windows account, so you won\'t need it again.</p>' +
       '<label class="field">Owner password<input id="pw" type="password" autofocus></label><div id="m" hidden></div><button class="btn" id="go">Sign in</button></div>';
     const goBtn = $('go');
     $('pw').onkeydown = e => { if (e.key === 'Enter') goBtn.click(); };
     busy(goBtn, $('m'), async () => { await local('/local/store-login', { json: { password: $('pw').value } }); render(); });
   }
   function keyUnlock() {
-    main.innerHTML = '<h1>Unlock Leafious once</h1><div class="panel" style="max-width:640px"><p class="muted small">Pick your Leafious owner key file (in <b>Desktop\\4Leaf KEY BACKUP - move to USB</b>, named like owner-signing-key-….json). This app remembers it on this PC, locked to your Windows account, so you won\'t need to pick it again. It is never sent anywhere.</p>' +
+    main.innerHTML = '<h1>Unlock Leafious once</h1><div class="panel" style="max-width:640px"><p class="muted small">Leafious settings are signed with your owner key, and it wasn\'t found on this PC. Pick your Leafious owner key file (in <b>Desktop\\4Leaf KEY BACKUP - move to USB</b>, named like owner-signing-key-….json). This app remembers it on this PC, locked to your Windows account, so you won\'t need to pick it again. It is never sent anywhere.</p>' +
       '<label class="field">Owner key file<input id="kf" type="file"></label><label class="field">…or paste the key<textarea id="kt" spellcheck="false"></textarea></label><div id="m" hidden></div><button class="btn" id="go">Unlock</button></div>';
     busy($('go'), $('m'), async () => {
       const text = $('kf').files[0] ? await $('kf').files[0].text() : $('kt').value;
@@ -402,13 +401,6 @@
   // ---------- Ringside (master editor; agency admins keep using 4leafsoftware.com/ringside/admin with their codes) ----------
   const rs = (action, payload) => local('/local/ringside/call', { json: Object.assign({ action }, payload || {}) });
   const when = iso => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-  function ringsideLogin() {
-    main.innerHTML = '<h1>🥊 Ringside: sign in once</h1><div class="panel" style="max-width:560px"><p class="muted small">Type your Ringside master key (RINGSIDE_ADMIN_PASSWORD, in your Ringside Passwords folder). This app remembers it on this PC, locked to your Windows account.</p>' +
-      '<label class="field">Ringside master key<input id="pw" type="password" autofocus></label><div id="m" hidden></div><button class="btn" id="go">Sign in</button></div>';
-    const goBtn = $('go');
-    $('pw').onkeydown = e => { if (e.key === 'Enter') goBtn.click(); };
-    busy(goBtn, $('m'), async () => { await local('/local/ringside/login', { json: { password: $('pw').value } }); render(); });
-  }
   async function ringsideView() {
     document.title = '4Leaf Admin';
     let filter = 'active';

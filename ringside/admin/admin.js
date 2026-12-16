@@ -225,7 +225,8 @@ document.addEventListener('submit', async (e) => {
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target;
-  cred = f.master.value ? { kind: 'master', value: f.master.value } : { kind: 'code', value: f.code.value.trim() };
+  // Owner (master key) controls are in the 4Leaf Admin desktop app; this page is for access codes.
+  cred = { kind: 'code', value: f.code.value.trim() };
   try {
     const r = await admin('login');
     if (cred.kind === 'master') sessionStorage.setItem(MASTER_KEY, cred.value);
@@ -235,8 +236,6 @@ $('#loginForm').addEventListener('submit', async (e) => {
     $('#loginErr').textContent = ex.message;
   }
 });
-// Typing a master key makes the code field optional.
-$('#loginForm').master.addEventListener('input', (e) => { $('#loginForm').code.required = !e.target.value; });
 
 $('#codeForm').addEventListener('submit', async (e) => {
   e.preventDefault();
