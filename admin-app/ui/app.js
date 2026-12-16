@@ -407,9 +407,9 @@
     let [ov, cd] = await Promise.all([rs('overview', { match_status: filter }), rs('list_codes')]);
     main.innerHTML = '<div class="head"><span class="icon">🥊</span><div><h1>Ringside</h1><div class="muted small">TikTok LIVE battle board · your master controls</div></div>' +
       '<div class="row" style="margin-left:auto"><button class="btn ghost sm" data-open="https://4leafsoftware.com/ringside/">Open Ringside</button><button class="btn ghost sm" id="rs-reload">Refresh</button></div></div><div id="m" hidden></div>' +
-      '<div class="panel"><h2>Admin access codes</h2><p class="muted small">Give a code to someone you trust (e.g. an agency lead or mod). They sign in at 4leafsoftware.com/ringside/admin with it to manage teams. Only you can make, turn off or remove codes, here.</p>' +
-      '<div class="row"><input id="c-label" placeholder="Who is it for? e.g. Mod - Jess" maxlength="60" style="min-width:280px"><button class="btn" id="c-make">Make code</button></div><div id="c-new" hidden></div>' +
-      '<div class="table-wrap"><table><thead><tr><th>For</th><th>Code</th><th>Status</th><th>Last used</th><th></th></tr></thead><tbody id="codes"></tbody></table></div></div>' +
+      '<div class="panel"><h2>Admin access codes</h2><p class="muted small">After you approve an agency, make a code for its owner. They sign in at 4leafsoftware.com/ringside/admin and can only manage that one agency\'s roster (approve or remove members, new join code). Only you can make, turn off or remove codes, here.</p>' +
+      '<div class="row"><select id="c-agency" style="min-width:220px"></select><input id="c-label" placeholder="Who is it for? e.g. Jess (owner)" maxlength="60" style="min-width:240px"><button class="btn" id="c-make">Make code</button></div><div id="c-new" hidden></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Agency</th><th>For</th><th>Code</th><th>Status</th><th>Last used</th><th></th></tr></thead><tbody id="codes"></tbody></table></div></div>' +
       '<div class="panel"><h2>Agency applications</h2><div id="pending"></div></div>' +
       '<div class="panel"><h2>Agencies</h2><div class="table-wrap"><table><thead><tr><th>Agency</th><th>Lead</th><th>Status</th><th>Join code</th><th></th></tr></thead><tbody id="agencies"></tbody></table></div></div>' +
       '<div class="panel"><div class="row" style="justify-content:space-between"><h2>Matches</h2><select id="mf"><option value="active">Active / disputed</option><option value="finished">Finished</option><option value="all">All</option></select></div><div id="matches"></div></div>' +
@@ -420,9 +420,11 @@
       '<div class="panel"><h2>Score watcher</h2><div id="watcher"></div></div>';
     const say = (t, err) => msg($('m'), t, err);
     function draw() {
-      $('codes').innerHTML = cd.codes.map(c => '<tr><td>' + esc(c.label || '—') + '</td><td class="mono">…' + esc(c.code_hint) + '</td><td>' + (c.active ? '<span class="ok">On</span>' : '<span class="warn">Off</span>') + '</td><td>' + esc(when(c.last_used_at)) +
+      const approved = ov.agencies.filter(a => a.status === 'approved');
+      $('c-agency').innerHTML = approved.length ? approved.map(a => '<option value="' + esc(a.id) + '">' + esc(a.name) + ' [' + esc(a.tag) + ']</option>').join('') : '<option value="">Approve an agency first</option>';
+      $('codes').innerHTML = cd.codes.map(c => '<tr><td>' + (c.rs_agencies ? esc(c.rs_agencies.name) + ' [' + esc(c.rs_agencies.tag) + ']' : '<span class="warn">none (old code, won\'t work)</span>') + '</td><td>' + esc(c.label || '—') + '</td><td class="mono">…' + esc(c.code_hint) + '</td><td>' + (c.active ? '<span class="ok">On</span>' : '<span class="warn">Off</span>') + '</td><td>' + esc(when(c.last_used_at)) +
         '</td><td><button class="btn ghost sm" data-rs="code-toggle" data-id="' + esc(c.id) + '" data-on="' + (c.active ? '0' : '1') + '">' + (c.active ? 'Turn off' : 'Turn on') + '</button> <button class="btn ghost sm" data-rs="code-delete" data-id="' + esc(c.id) + '">Remove</button></td></tr>').join('') ||
-        '<tr><td colspan="5" class="muted">No codes yet.</td></tr>';
+        '<tr><td colspan="6" class="muted">No codes yet.</td></tr>';
       $('pending').innerHTML = ov.pending.map(a => '<div class="panel" style="background:#071509"><b>' + esc(a.name) + '</b> <span class="pill">' + esc(a.tag) + '</span><div class="muted small">Lead @' + esc(a.lead_handle) + ' · applied ' + esc(when(a.created_at)) + '</div>' +
         (a.contact_link ? '<div class="small"><a href="#" data-open="' + esc(a.contact_link) + '">' + esc(a.contact_link) + '</a></div>' : '') + (a.notes ? '<p class="small">' + esc(a.notes) + '</p>' : '') +
         '<div class="row" style="margin-top:.5rem"><input placeholder="Note (optional)" data-note="' + esc(a.id) + '" style="min-width:260px"><button class="btn sm" data-rs="approve" data-id="' + esc(a.id) + '">Approve</button><button class="btn ghost sm" data-rs="reject" data-id="' + esc(a.id) + '">Reject</button></div></div>').join('') ||
@@ -454,10 +456,11 @@
     $('rs-reload').onclick = () => reload().catch(e => say(e.message, true));
     $('mf').onchange = () => { filter = $('mf').value; reload().catch(e => say(e.message, true)); };
     busy($('c-make'), $('m'), async () => {
-      const r = await rs('create_code', { label: $('c-label').value });
+      if (!$('c-agency').value) throw new Error('Approve an agency first, then make its code.');
+      const r = await rs('create_code', { agency_id: $('c-agency').value, label: $('c-label').value });
       $('c-label').value = '';
       try { await navigator.clipboard.writeText(r.code); } catch {}
-      $('c-new').innerHTML = 'New code (copied, shown only once): <b class="mono">' + esc(r.code) + '</b>'; $('c-new').className = 'notice'; $('c-new').hidden = false;
+      $('c-new').innerHTML = 'New code (copied, shown only once): <b class="mono">' + esc(r.code) + '</b>. Send it to the agency owner.'; $('c-new').className = 'notice'; $('c-new').hidden = false;
       cd = await rs('list_codes'); draw();
     });
     const tool = (btn, action, build, sure) => busy($(btn), $('m'), async () => {
