@@ -249,7 +249,15 @@
       '<label class="field">Subscribe screen title<input id="s-stitle"></label><label class="field">Subscribe screen message (optional)<input id="s-smsg"></label>' +
       '<label class="field">Banner shown to everyone in the app (optional)<input id="s-banner"></label><div id="s-m" hidden></div><button class="btn" id="s-save">Save settings</button>' +
       '<p class="muted small">Apps pick up saved settings the next time they check in.</p></div>' +
-      '<div class="panel"><h2>Subscribers</h2><div id="u-m" hidden></div><button class="btn ghost sm" id="subs-load">Show subscribers</button><div class="table-wrap"><table><thead><tr><th>Key</th><th>Email</th><th>Plan</th><th>Status</th><th>Active until</th><th>Devices</th></tr></thead><tbody id="subs"></tbody></table></div></div>';
+      '<div class="panel"><h2>Subscribers &amp; keys</h2><div id="u-m" hidden></div>' +
+      '<div class="row" style="margin-bottom:.6rem"><button class="btn ghost sm" id="subs-load">Refresh</button><button class="btn ghost sm" id="limit"></button></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Key</th><th>Who</th><th>Plan</th><th>Status</th><th>Active until</th><th>Devices</th><th></th></tr></thead><tbody id="subs"></tbody></table></div>' +
+      '<h3>Give someone free Leafious</h3><p class="muted small">Makes a license key to send them. They type it in Leafious under "Have a license key?". No PayPal needed.</p>' +
+      '<div class="grid-2"><label class="field">Who is it for? (just for you)<input id="fk-who" placeholder="e.g. Mike from Discord"></label>' +
+      '<label class="field">How long<select id="fk-days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">3 months</option><option value="365">1 year</option><option value="36500">Forever</option></select></label></div>' +
+      '<div id="fk-m" hidden></div><button class="btn" id="fk-go">Make key</button></div>' +
+      '<div class="panel"><h2>Devices</h2><p class="muted small">Every PC and phone that has opened Leafious.</p><div id="d-m" hidden></div><div class="row" style="margin-bottom:.6rem"><button class="btn ghost sm" id="dev-load">Refresh</button><span class="muted small" id="dev-sum"></span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Device</th><th>Type</th><th>Version</th><th>First seen</th><th>Last seen</th><th></th><th></th></tr></thead><tbody id="devs"></tbody></table></div></div>';
 
     function draw() {
       try { const e = JSON.parse(state.config); cfg = JSON.parse(new TextDecoder().decode(b64d(e.payload))); } catch { cfg = {}; }
@@ -323,11 +331,71 @@
       await refresh();
       msg($('s-m'), 'Settings saved. Apps pick them up the next time they check in.' + (priceChanged ? ' Prices changed: now click Send prices to PayPal.' : ''));
     });
-    busy($('subs-load'), $('u-m'), async () => {
-      const r = await leaf('listSubscribers');
-      $('subs').innerHTML = (r.subscribers || []).map(s => '<tr><td class="mono">' + esc(s.key) + '</td><td>' + esc(s.email || s.note) + '</td><td>' + esc(s.plan || s.status) + '</td><td>' +
-        (s.revoked ? 'turned off' : esc(s.status)) + '</td><td>' + esc(nice(s.activeUntil)) + '</td><td>' + esc((s.devices || []).length) + '</td></tr>').join('') || '<tr><td colspan="6" class="muted">No subscribers yet.</td></tr>';
+    let subs = [];
+    const TYPES = { windows: 'Windows', android: 'Android', ios: 'iPhone', unknown: 'Not reported yet' };
+    function drawSubs() {
+      const limit = (state.settings && state.settings.deviceLimit) || 3;
+      $('limit').textContent = limit + ' devices per license (change)';
+      $('subs').innerHTML = subs.map((s, i) => {
+        const who = [s.name, s.email, s.note].filter(x => x && String(x).trim()).join(' · ');
+        const st = s.revoked ? '<span class="bad">turned off</span>' : esc(s.status || '');
+        const devs = (s.devices || []).map(d => '<option value="dev:' + esc(d) + '">Remove device ' + esc(String(d).slice(0, 8).toUpperCase()) + '</option>').join('');
+        return '<tr><td class="mono">' + esc(s.key) + (s.env === 'sandbox' && s.subscriptionId ? ' <span class="pill">TEST</span>' : '') + '</td><td>' + esc(who || 'No name') + '</td><td>' + esc(s.plan || '') + '</td><td>' + st + '</td><td>' +
+          esc(nice(s.activeUntil)) + '</td><td>' + esc((s.devices || []).length) + '</td><td><select data-sub="' + i + '"><option value="">Do…</option><option value="d7">Give 7 free days</option><option value="d30">Give 30 free days</option>' + devs +
+          (s.revoked ? '<option value="restore">Restore access</option>' : '<option value="revoke">Turn off access</option>') + '<option value="delete">Delete key</option></select></td></tr>';
+      }).join('') || '<tr><td colspan="7" class="muted">No subscribers yet.</td></tr>';
+    }
+    const loadSubs = async () => { subs = (await leaf('listSubscribers')).subscribers || []; drawSubs(); };
+    busy($('subs-load'), $('u-m'), loadSubs);
+    $('subs').onchange = async e => {
+      const sel = e.target; if (!sel.dataset || sel.dataset.sub == null) return;
+      const s = subs[+sel.dataset.sub], v = sel.value; sel.value = '';
+      if (!v) return;
+      const paid = s.subscriptionId && (s.status === 'active' || s.status === 'past_due');
+      let action, data = { key: s.key }, done;
+      if (v === 'd7' || v === 'd30') { action = 'grantTime'; data.days = v === 'd7' ? 7 : 30; done = data.days + ' free days added.'; }
+      else if (v === 'revoke') { if (!confirm('Turn off access for ' + s.key + '? Leafious locks for them within 5 minutes. PayPal billing is NOT cancelled: do that in PayPal if needed.')) return; action = 'revoke'; done = 'Access turned off.'; }
+      else if (v === 'restore') { action = 'restore'; done = 'Access restored.'; }
+      else if (v === 'delete') { if (!confirm('Delete key ' + s.key + ' forever? It stops working on every device.' + (paid ? '\n\nThis is a paid subscription: PayPal will KEEP charging them. Cancel it in PayPal first.' : ''))) return; action = 'deleteLicense'; done = 'Key deleted.'; }
+      else if (v.startsWith('dev:')) { action = 'removeDevice'; data.device = v.slice(4); done = 'Device removed. They can use the key on another device now.'; }
+      try { await leaf(action, data); await loadSubs(); msg($('u-m'), done); } catch (err) { msg($('u-m'), err.message, true); }
+    };
+    $('limit').onclick = async () => {
+      const cur = (state.settings && state.settings.deviceLimit) || 3;
+      const v = prompt('How many PCs/phones can one subscription or key unlock?', cur);
+      if (v == null) return;
+      const n = parseInt(v, 10); if (!(n > 0)) return msg($('u-m'), 'Type a number like 3.', true);
+      try { await leaf('setDeviceLimit', { limit: n }); await refresh(); drawSubs(); msg($('u-m'), 'Device limit saved.'); } catch (err) { msg($('u-m'), err.message, true); }
+    };
+    busy($('fk-go'), $('fk-m'), async () => {
+      const r = await leaf('createFreeLicense', { days: +$('fk-days').value, note: $('fk-who').value.trim() });
+      const key = r.lic && r.lic.key;
+      $('fk-who').value = '';
+      try { await navigator.clipboard.writeText(key); } catch {}
+      await loadSubs();
+      $('fk-m').innerHTML = 'Key ready (copied): <b class="mono">' + esc(key) + '</b>. Send it to them.'; $('fk-m').className = 'notice'; $('fk-m').hidden = false;
     });
+    let devs = [];
+    function drawDevs() {
+      const now = Date.now(), within = (d, ms) => d.last && now - new Date(d.last).getTime() < ms;
+      $('dev-sum').textContent = devs.length + ' devices · ' + devs.filter(d => within(d, 20 * 60e3)).length + ' online now · ' + devs.filter(d => within(d, 864e5)).length + ' today · ' + devs.filter(d => d.beta).length + ' beta testers';
+      $('devs').innerHTML = devs.slice().sort((a, b) => String(b.last || '').localeCompare(String(a.last || ''))).map(d =>
+        '<tr><td><span class="mono">' + esc(String(d.device).slice(0, 8).toUpperCase()) + '</span>' + (d.note ? ' ' + esc(d.note) : '') + '</td><td>' + esc(TYPES[d.platform || 'unknown'] || d.platform) + '</td><td>' + esc(d.version || 'older') + '</td><td>' +
+        esc(date(d.first)) + '</td><td>' + esc(nice(d.last)) + '</td><td>' + (d.beta ? '<span class="pill off">Beta</span> ' : '') + (d.key ? '<span class="pill">' + (String(d.key).startsWith('LF-') ? 'Has key' : 'Licensed') + '</span>' : '') +
+        '</td><td><button class="btn ghost sm" data-note="' + esc(d.device) + '">Label</button></td></tr>').join('') || '<tr><td colspan="7" class="muted">None yet.</td></tr>';
+    }
+    const loadDevs = async () => { devs = (await leaf('listDevices')).devices || []; drawDevs(); };
+    busy($('dev-load'), $('d-m'), loadDevs);
+    $('devs').onclick = async e => {
+      const id = e.target.dataset && e.target.dataset.note; if (!id) return;
+      const d = devs.find(x => x.device === id);
+      const note = prompt('Label for device ' + id.slice(0, 8).toUpperCase() + ' (e.g. a tester\'s name):', (d && d.note) || '');
+      if (note == null) return;
+      try { await leaf('setDeviceNote', { device: id, note: note.trim() }); await loadDevs(); msg($('d-m'), 'Label saved.'); } catch (err) { msg($('d-m'), err.message, true); }
+    };
+    drawSubs();
+    loadSubs().catch(e => msg($('u-m'), e.message, true));
+    loadDevs().catch(e => msg($('d-m'), e.message, true));
   }
 
   const VIEWS = { store: storeView, taxes: taxesView };

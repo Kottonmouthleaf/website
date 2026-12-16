@@ -82,6 +82,16 @@ func loadSettings() {
 			ownerKey = ed25519.NewKeyFromSeed(seed)
 		}
 	}
+	// The older Leafious admin program kept the owner key here; use it if it's there.
+	if ownerKey == nil {
+		if home := os.Getenv("USERPROFILE"); home != "" {
+			if b, err := os.ReadFile(filepath.Join(home, "4Leaf Admin Data", "keys", "owner-signing-key.json")); err == nil {
+				if l := keyCandidates(string(b)); len(l) > 0 {
+					ownerKey = ed25519.NewKeyFromSeed(l[0].seed)
+				}
+			}
+		}
+	}
 }
 func saveSettings() error {
 	p := settingsPath()
@@ -428,6 +438,14 @@ func handleLeafiousCall(w http.ResponseWriter, r *http.Request) {
 	st, body, err := leafiousCall(k, in.Action, in.Data)
 	if err != nil {
 		fail(w, 502, netErr(err))
+		return
+	}
+	if st == 401 && in.Action == "getState" { // the key isn't (or is no longer) right: ask for it
+		mu.Lock()
+		ownerKey, settings.OwnerKey = nil, ""
+		saveSettings()
+		mu.Unlock()
+		fail(w, 401, "needkey")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
