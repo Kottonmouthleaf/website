@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -155,7 +155,11 @@
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="config.js"></script>
-  <script src="products.js?v=5"></script>
+  <dialog id="video-box" class="video-box" aria-label="Intro video">
+    <button class="video-close" type="button" aria-label="Close video">✕</button>
+    <video controls playsinline preload="none"></video>
+  </dialog>
+  <script src="products.js?v=6"></script>
   <script>
     // Builds the product cards and filters from products.js.
     // Download buttons follow the switches in config.js.
@@ -216,6 +220,10 @@
         return '<article class="card reveal' + (p.status === 'soon' ? ' card-soon' : '') + '" data-category="' + esc(p.category) + '">' +
           '<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">' + esc(p.id) + '</span>' +
           (badge ? '<span class="badge badge-' + esc(kind) + '">' + esc(badge) + '</span>' : '') + '</div>' +
+          (p.video ? '<button class="card-video" type="button" data-video="' + esc(p.video.src) + '" data-tall="' + (p.video.tall ? '1' : '') + '" aria-label="Watch the ' + esc(p.name) + ' intro video">' +
+            '<img src="' + esc(p.video.poster) + '" alt="" loading="lazy" />' +
+            '<span class="play" aria-hidden="true"></span>' +
+            '<span class="video-label">▶ Watch intro' + (p.video.length ? ' · ' + esc(p.video.length) : '') + '</span></button>' : '') +
           '<div class="card-body">' +
           '<div class="card-head"><div class="card-icon">' + esc(p.icon || '☘') + '</div><div><p class="card-cat">' + esc(p.category) + '</p>' +
           '<h3>' + esc(p.name) + '</h3></div></div>' +
@@ -226,6 +234,20 @@
 
       const list = document.getElementById('product-list');
       list.innerHTML = PRODUCTS.map(card).join('');
+
+      // Intro videos: clicking a card's video opens it in a player on top of the page.
+      const vbox = document.getElementById('video-box');
+      const vplayer = vbox.querySelector('video');
+      function closeVideo() { vplayer.pause(); vplayer.removeAttribute('src'); vplayer.load(); if (vbox.open) vbox.close(); }
+      list.addEventListener('click', e => {
+        const b = e.target.closest('.card-video'); if (!b) return;
+        vbox.classList.toggle('tall', !!b.dataset.tall);
+        vplayer.src = b.dataset.video;
+        vbox.showModal();
+        vplayer.play().catch(() => {});
+      });
+      vbox.addEventListener('click', e => { if (e.target === vbox || e.target.closest('.video-close')) closeVideo(); });
+      vbox.addEventListener('close', closeVideo);
 
       // Category filter buttons: "All" plus one per category used in products.js.
       const cats = [...new Set(PRODUCTS.map(p => p.category).filter(Boolean))];

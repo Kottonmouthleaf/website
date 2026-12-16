@@ -23,6 +23,9 @@
 //   storePage   (optional) the paid store page, if it isn't /<id>/
 //   trial       (optional) for a subscription app that's free to download with a trial,
 //               e.g. { badge: 'Free trial', text: 'Free 3-day trial, then ...' }
+//   video       (optional) a short intro video shown on the card, e.g.
+//                 { src: 'assets/videos/x.mp4', poster: 'assets/videos/x.jpg', length: '1:24', tall: true }
+//                 tall = a phone-shaped (vertical) video
 //   patchNotes  (optional) gives it a Patch Notes tab:
 //                 releasesRepo  GitHub repo whose releases are the notes (automatic)
 //                 file          patch-notes/<id>.md in this website (written by hand)
@@ -39,6 +42,7 @@ window.PRODUCTS = [
     trial: { badge: 'Free trial', text: 'Free 3-day trial, then $9.99 a month or $99 a year.' },
     summary: 'An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more.',
     downloads: 'leafious',
+    video: { src: 'assets/videos/leafious-intro.mp4', poster: 'assets/videos/leafious-intro.jpg', length: '0:44', tall: true },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/leafious-updates', file: 'patch-notes/leafious.md', platforms: true }
   },
   {
@@ -61,7 +65,8 @@ window.PRODUCTS = [
     liveSwitch: 'GEARLEAF_LIVE',
     platforms: ['Windows'],
     summary: 'Fast, offline-first Windows shop management software built for independent mechanics, featuring instant repair orders, docked Identifix and parts lookup, one-click Google Drive backups, and zero monthly SaaS bloat.',
-    link: { text: 'Get Gearleaf →', href: '/gearleaf/' }
+    link: { text: 'Get Gearleaf →', href: '/gearleaf/' },
+    video: { src: 'assets/videos/gearleaf-intro.mp4', poster: 'assets/videos/gearleaf-intro.jpg', length: '1:24' }
   },
   {
     id: 'leafcast',
@@ -79,7 +84,8 @@ window.PRODUCTS = [
     category: 'Creator tools',
     status: 'soon',
     platforms: ['Web'],
-    summary: 'A battle board for TikTok LIVE creators and agencies: post open PK challenges, lock in fight cards, auto-track battle scores and climb the creator and agency leaderboards.'
+    summary: 'A battle board for TikTok LIVE creators and agencies: post open PK challenges, lock in fight cards, auto-track battle scores and climb the creator and agency leaderboards.',
+    video: { src: 'assets/videos/ringside-intro.mp4', poster: 'assets/videos/ringside-intro.jpg', length: '0:46', tall: true }
   },
   {
     id: 'chip',
