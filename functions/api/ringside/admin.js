@@ -3,12 +3,12 @@
 // Ringside's own admin API. It has nothing to do with the store's admin or
 // its ADMIN_PASSWORD.
 //
-// Two ways in:
-//   X-Ringside-Admin-Key:  <RINGSIDE_ADMIN_PASSWORD>   master key, for your command center
+// Ways in:
+//   X-4Leaf-Owner-Password: <ADMIN_PASSWORD>           the owner's one password (4Leaf Admin app)
 //   X-Ringside-Admin-Code: <access code>               a code the command center generated
 //
-// A code keeps working (and the person stays signed in) until the master
-// turns it off or removes it. Only the master key can manage codes.
+// A code keeps working (and the person stays signed in) until the owner
+// turns it off or removes it. Only the owner (4Leaf Admin app) can manage codes.
 
 import {
   LEAGUES, json, fail, errorResponse, readJson, normHandle, cleanText,
@@ -19,8 +19,8 @@ const MASTER_ONLY = new Set(['create_code', 'list_codes', 'set_code_active', 'de
 
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.RINGSIDE_ADMIN_PASSWORD) {
-      fail(500, 'MISSING_ENV', 'Set RINGSIDE_ADMIN_PASSWORD in Cloudflare to turn on the Ringside admin.');
+    if (!env.ADMIN_PASSWORD) {
+      fail(500, 'MISSING_ENV', 'Set ADMIN_PASSWORD in Cloudflare to turn on the Ringside admin.');
     }
     const db = supabase(env, { service: true });
     const who = await authenticate(request, env, db);
@@ -28,7 +28,7 @@ export async function onRequestPost({ request, env }) {
     const handler = ACTIONS[body.action];
     if (!handler) fail(400, 'BAD_ACTION', 'Unknown admin action.');
     if (MASTER_ONLY.has(body.action) && who.kind !== 'master') {
-      fail(403, 'MASTER_ONLY', 'Only the master key can manage access codes.');
+      fail(403, 'MASTER_ONLY', 'Only the owner can manage access codes (in 4Leaf Admin).');
     }
     const result = await handler({ body, db, who });
     if (!['overview', 'login', 'list_codes'].includes(body.action)) {
@@ -49,11 +49,11 @@ async function slow() {
 }
 
 async function authenticate(request, env, db) {
-  const key = request.headers.get('x-ringside-admin-key') || '';
-  if (key) {
-    if (timingSafeEqual(key, env.RINGSIDE_ADMIN_PASSWORD)) return { kind: 'master', label: 'master' };
+  const owner = request.headers.get('x-4leaf-owner-password') || '';
+  if (owner) {
+    if (env.ADMIN_PASSWORD && timingSafeEqual(owner, env.ADMIN_PASSWORD)) return { kind: 'master', label: 'owner' };
     await slow();
-    fail(401, 'BAD_PASSWORD', 'Wrong master key.');
+    fail(401, 'BAD_PASSWORD', 'Wrong owner password.');
   }
   const code = normCode(request.headers.get('x-ringside-admin-code'));
   if (code) {
