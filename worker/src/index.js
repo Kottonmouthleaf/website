@@ -102,6 +102,12 @@ const now = () => new Date().toISOString();
 const cents = v => Math.round(parseFloat(v || '0') * 100);
 const dollars = c => (c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2);
 const product = id => PRODUCTS[id] || fail(400, 'Unknown product');
+// Codes, versions and license checks work for EVERY program (the owner can hand out codes
+// before a program launches). Programs not sold in the store get plain keys like LC-XXXX-XXXX-XXXX.
+// Selling and prices still only use PRODUCTS above.
+const codeProduct = id => PRODUCTS[id] || (/^[a-z][a-z0-9-]{1,29}$/.test(String(id || ''))
+  ? { name: id.charAt(0).toUpperCase() + id.slice(1), keyPrefix: id.replace(/-/g, '').slice(0, 2).toUpperCase(), maxActivations: 2 }
+  : fail(400, 'Unknown product'));
 const cleanEmail = e => String(e || '').trim().toLowerCase();
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length < 200;
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -492,7 +498,7 @@ async function signingKeys(env) {
 async function licenseVerify(req, env) {
   const b = await body(req);
   const productId = String(b.product_id || '');
-  product(productId);
+  codeProduct(productId);
   const key = String(b.license_key || '').trim().toUpperCase();
   const machine = String(b.machine_id || '').slice(0, 128);
   if (!machine) fail(400, 'machine_id is required');
@@ -533,7 +539,7 @@ async function licenseVerify(req, env) {
 // { license_key, install_id, machine?, app_version }. The reply's fields are read by name, and
 // a non-200 reply still counts as long as it has "status". The program never locks anyone out.
 async function appLicense(req, env, productId, action) {
-  const prod = PRODUCTS[productId];
+  const prod = /^[a-z][a-z0-9-]{1,29}$/.test(productId) ? codeProduct(productId) : null;
   if (!prod) return json({ status: 'invalid', message: 'Unknown product.' }, 404);
   const b = await body(req);
   const key = String(b.license_key || '').trim().toUpperCase();
@@ -805,7 +811,7 @@ async function transactionsCsv(url, env) {
 // Free codes the owner gives away. No money moves, so nothing goes in the tax ledger.
 async function giveFreeLicense(req, env) {
   const b = await body(req);
-  const prod = product(String(b.product_id || ''));
+  const prod = codeProduct(String(b.product_id || ''));
   const email = cleanEmail(b.email);
   if (!validEmail(email)) fail(400, 'Enter the email address of the person getting the code.');
   const t = now();
@@ -844,7 +850,7 @@ async function listReleases(env) {
 
 async function uploadRelease(req, url, env) {
   if (!env.FILES) fail(503, 'File storage (R2) is not set up yet.');
-  const id = url.searchParams.get('product'); product(id);
+  const id = url.searchParams.get('product'); codeProduct(id);
   const version = String(url.searchParams.get('version') || '').trim();
   const name = String(url.searchParams.get('filename') || '').replace(/[^\w.\- ]/g, '');
   const sha = String(url.searchParams.get('sha256') || '').toLowerCase();
