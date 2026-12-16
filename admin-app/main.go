@@ -63,6 +63,7 @@ var (
 type Settings struct {
 	StorePassword string `json:"storePassword,omitempty"`
 	OwnerKey      string `json:"ownerKey,omitempty"`
+	RingsideKey   string `json:"ringsideKey,omitempty"`
 }
 
 func settingsPath() string {
@@ -480,12 +481,94 @@ func handleLeafiousPublish(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
+// ---------- Ringside (master key = Cloudflare secret RINGSIDE_ADMIN_PASSWORD) ----------
+
+func ringsideCall(key string, body []byte) (int, []byte, error) {
+	req, _ := http.NewRequest("POST", site+"/api/ringside/admin", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", userAgent)
+	req.Header.Set("X-Ringside-Admin-Key", key)
+	res, err := client.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return res.StatusCode, b, nil
+}
+
+func handleRingsideLogin(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Password string }
+	if readBody(r, &in) != nil || in.Password == "" {
+		fail(w, 400, "Type the Ringside master key.")
+		return
+	}
+	st, body, err := ringsideCall(in.Password, []byte(`{"action":"login"}`))
+	if err != nil {
+		fail(w, 502, netErr(err))
+		return
+	}
+	var j struct {
+		Ok      bool   `json:"ok"`
+		Role    string `json:"role"`
+		Message string `json:"message"`
+	}
+	json.Unmarshal(body, &j)
+	if !j.Ok || j.Role != "master" {
+		if j.Message == "" {
+			j.Message = fmt.Sprintf("Sign-in failed (%d).", st)
+		}
+		fail(w, 401, j.Message)
+		return
+	}
+	enc, err := protectB64([]byte(in.Password))
+	if err == nil {
+		mu.Lock()
+		settings.RingsideKey = enc
+		saveSettings()
+		mu.Unlock()
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func handleRingsideCall(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil || !json.Valid(body) {
+		fail(w, 400, "Bad request")
+		return
+	}
+	mu.Lock()
+	enc := settings.RingsideKey
+	mu.Unlock()
+	key, err := unprotectB64(enc)
+	if enc == "" || err != nil {
+		fail(w, 401, "needringside")
+		return
+	}
+	st, out, err := ringsideCall(string(key), body)
+	if err != nil {
+		fail(w, 502, netErr(err))
+		return
+	}
+	if st == 401 { // master key changed on Cloudflare: ask again
+		mu.Lock()
+		settings.RingsideKey = ""
+		saveSettings()
+		mu.Unlock()
+		fail(w, 401, "needringside")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(st)
+	w.Write(out)
+}
+
 // ---------- the rest ----------
 
 func handleState(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	defer mu.Unlock()
-	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "version": appVersion})
+	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "ringside": settings.RingsideKey != "", "version": appVersion})
 }
 func handleForget(w http.ResponseWriter, r *http.Request) {
 	var in struct{ What string }
@@ -496,6 +579,9 @@ func handleForget(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.What == "leafious" || in.What == "all" {
 		settings.OwnerKey, ownerKey = "", nil
+	}
+	if in.What == "ringside" || in.What == "all" {
+		settings.RingsideKey = ""
 	}
 	saveSettings()
 	mu.Unlock()
@@ -575,6 +661,8 @@ func main() {
 	api("/local/leafious/key", "POST", handleLeafiousKey)
 	api("/local/leafious/call", "POST", handleLeafiousCall)
 	api("/local/leafious/publish", "POST", handleLeafiousPublish)
+	api("/local/ringside/login", "POST", handleRingsideLogin)
+	api("/local/ringside/call", "POST", handleRingsideCall)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// The window opens /?s=<secret> once; a cookie lets it reload after that.
 		if s := r.URL.Query().Get("s"); s != "" {

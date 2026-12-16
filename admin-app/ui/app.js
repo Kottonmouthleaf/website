@@ -17,8 +17,8 @@
     const r = await fetch(path, { method: opts.method || (opts.json !== undefined || opts.body ? 'POST' : 'GET'), headers, body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body });
     if (opts.raw && r.ok) return r;
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401 && (j.error === 'needlogin' || j.error === 'needkey')) throw new Need(j.error);
-    if (!r.ok) { const e = new Error(j.error || j.message || ('Error ' + r.status)); e.status = r.status; throw e; }
+    if (r.status === 401 && ['needlogin', 'needkey', 'needringside'].includes(j.error)) throw new Need(j.error);
+    if (!r.ok || j.ok === false) { const e = new Error(j.message || j.error || ('Error ' + r.status)); e.status = r.status; throw e; }
     return j;
   }
   const store = (path, opts) => local('/local/store' + path, opts);
@@ -47,7 +47,7 @@
   let current = location.hash.slice(1) || 'leafious';
   function drawTabs() {
     const b = (id, icon, name, extra) => '<button data-tab="' + esc(id) + '"' + (id === current ? ' class="on"' : '') + '><span>' + icon + '</span><span>' + esc(name) + '</span>' + (extra || '') + '</button>';
-    $('tabs').innerHTML = '<div class="group">Programs</div>' + PRODUCTS.map(p => b(p.id, esc(p.icon || '•'), p.name, pill(p))).join('') +
+    $('tabs').innerHTML = '<div class="group">Programs</div>' + PRODUCTS.map(p => b(p.id, esc(p.icon || '•'), p.name, pill(p))).join('') + (PRODUCTS.some(p => p.id === 'ringside') ? '' : b('ringside', '🥊', 'Ringside')) +
       '<div class="group">Business</div>' + b('store', '🛒', 'Store & PayPal') + b('taxes', '🧾', 'Taxes & sales');
   }
   $('tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
@@ -61,6 +61,7 @@
       if (id !== current) return;
       if (e instanceof Need && e.message === 'needlogin') return storeLogin();
       if (e instanceof Need && e.message === 'needkey') return keyUnlock();
+      if (e instanceof Need && e.message === 'needringside') return ringsideLogin();
       main.innerHTML = '<div class="notice err">' + esc(e.message) + '</div><button class="btn ghost" id="retry">Try again</button>';
       $('retry').onclick = render;
     }
@@ -100,7 +101,7 @@
     return '<div class="head"><span class="icon">' + esc(p.icon || '') + '</span><div><h1>' + esc(p.name) + ' ' + pill(p) + '</h1><div class="muted small">' +
       esc([p.category, (p.platforms || []).join(', ')].filter(Boolean).join(' · ')) + '</div></div><div class="row" style="margin-left:auto">' + links.join('') + '</div></div>';
   }
-  main.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) open(o.dataset.open); });
+  main.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); open(o.dataset.open); } });
 
   function freeDownloadsPanel(rows, title) {
     return '<div class="panel"><h2>' + (title || 'Free downloads') + '</h2><p class="muted small">People who went through the free checkout and accepted the Terms and Privacy Policy before downloading. Newest first.</p>' +
@@ -398,7 +399,115 @@
     loadDevs().catch(e => msg($('d-m'), e.message, true));
   }
 
-  const VIEWS = { store: storeView, taxes: taxesView };
+  // ---------- Ringside (master editor; agency admins keep using 4leafsoftware.com/ringside/admin with their codes) ----------
+  const rs = (action, payload) => local('/local/ringside/call', { json: Object.assign({ action }, payload || {}) });
+  const when = iso => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  function ringsideLogin() {
+    main.innerHTML = '<h1>🥊 Ringside: sign in once</h1><div class="panel" style="max-width:560px"><p class="muted small">Type your Ringside master key (RINGSIDE_ADMIN_PASSWORD, in your Ringside Passwords folder). This app remembers it on this PC, locked to your Windows account.</p>' +
+      '<label class="field">Ringside master key<input id="pw" type="password" autofocus></label><div id="m" hidden></div><button class="btn" id="go">Sign in</button></div>';
+    const goBtn = $('go');
+    $('pw').onkeydown = e => { if (e.key === 'Enter') goBtn.click(); };
+    busy(goBtn, $('m'), async () => { await local('/local/ringside/login', { json: { password: $('pw').value } }); render(); });
+  }
+  async function ringsideView() {
+    document.title = '4Leaf Admin';
+    let filter = 'active';
+    let [ov, cd] = await Promise.all([rs('overview', { match_status: filter }), rs('list_codes')]);
+    main.innerHTML = '<div class="head"><span class="icon">🥊</span><div><h1>Ringside</h1><div class="muted small">TikTok LIVE battle board · your master controls</div></div>' +
+      '<div class="row" style="margin-left:auto"><button class="btn ghost sm" data-open="https://4leafsoftware.com/ringside/">Open Ringside</button><button class="btn ghost sm" id="rs-reload">Refresh</button></div></div><div id="m" hidden></div>' +
+      '<div class="panel"><h2>Admin access codes</h2><p class="muted small">Give a code to someone you trust (e.g. an agency lead or mod). They sign in at 4leafsoftware.com/ringside/admin with it to manage teams. Only you can make, turn off or remove codes, here.</p>' +
+      '<div class="row"><input id="c-label" placeholder="Who is it for? e.g. Mod - Jess" maxlength="60" style="min-width:280px"><button class="btn" id="c-make">Make code</button></div><div id="c-new" hidden></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>For</th><th>Code</th><th>Status</th><th>Last used</th><th></th></tr></thead><tbody id="codes"></tbody></table></div></div>' +
+      '<div class="panel"><h2>Agency applications</h2><div id="pending"></div></div>' +
+      '<div class="panel"><h2>Agencies</h2><div class="table-wrap"><table><thead><tr><th>Agency</th><th>Lead</th><th>Status</th><th>Join code</th><th></th></tr></thead><tbody id="agencies"></tbody></table></div></div>' +
+      '<div class="panel"><div class="row" style="justify-content:space-between"><h2>Matches</h2><select id="mf"><option value="active">Active / disputed</option><option value="finished">Finished</option><option value="all">All</option></select></div><div id="matches"></div></div>' +
+      '<div class="panel"><h2>Creator tools</h2><div class="grid-3">' +
+      '<label class="field">@handle<input id="t-handle"></label><label class="field">New 4-digit PIN<input id="t-pin" maxlength="4"></label><label class="field">League<select id="t-league"><option>A</option><option>B</option><option>C</option><option>D</option></select></label></div>' +
+      '<div class="row"><button class="btn ghost sm" id="t-pinbtn">Reset PIN</button><button class="btn ghost sm" id="t-leaguebtn">Set league</button><button class="btn ghost sm" id="t-del">Delete profile</button></div>' +
+      '<p class="muted small">Delete profile frees a handle someone claimed by mistake. It deletes their matches too.</p></div>' +
+      '<div class="panel"><h2>Score watcher</h2><div id="watcher"></div></div>';
+    const say = (t, err) => msg($('m'), t, err);
+    function draw() {
+      $('codes').innerHTML = cd.codes.map(c => '<tr><td>' + esc(c.label || '—') + '</td><td class="mono">…' + esc(c.code_hint) + '</td><td>' + (c.active ? '<span class="ok">On</span>' : '<span class="warn">Off</span>') + '</td><td>' + esc(when(c.last_used_at)) +
+        '</td><td><button class="btn ghost sm" data-rs="code-toggle" data-id="' + esc(c.id) + '" data-on="' + (c.active ? '0' : '1') + '">' + (c.active ? 'Turn off' : 'Turn on') + '</button> <button class="btn ghost sm" data-rs="code-delete" data-id="' + esc(c.id) + '">Remove</button></td></tr>').join('') ||
+        '<tr><td colspan="5" class="muted">No codes yet.</td></tr>';
+      $('pending').innerHTML = ov.pending.map(a => '<div class="panel" style="background:#071509"><b>' + esc(a.name) + '</b> <span class="pill">' + esc(a.tag) + '</span><div class="muted small">Lead @' + esc(a.lead_handle) + ' · applied ' + esc(when(a.created_at)) + '</div>' +
+        (a.contact_link ? '<div class="small"><a href="#" data-open="' + esc(a.contact_link) + '">' + esc(a.contact_link) + '</a></div>' : '') + (a.notes ? '<p class="small">' + esc(a.notes) + '</p>' : '') +
+        '<div class="row" style="margin-top:.5rem"><input placeholder="Note (optional)" data-note="' + esc(a.id) + '" style="min-width:260px"><button class="btn sm" data-rs="approve" data-id="' + esc(a.id) + '">Approve</button><button class="btn ghost sm" data-rs="reject" data-id="' + esc(a.id) + '">Reject</button></div></div>').join('') ||
+        '<p class="muted">No pending applications.</p>';
+      $('agencies').innerHTML = ov.agencies.map(a => '<tr><td>' + esc(a.name) + ' <span class="pill">' + esc(a.tag) + '</span></td><td>@' + esc(a.lead_handle) + (a.lead_profile_id ? '' : ' <span class="pill off">not signed up</span>') + '</td><td>' + esc(a.status) + '</td><td>' +
+        (a.join_code ? '<span class="mono">' + esc(a.join_code) + '</span><br><span class="muted small">4leafsoftware.com/ringside?join=' + esc(a.join_code) + '</span>' : '—') + '</td><td>' +
+        (a.status === 'approved' ? '<button class="btn ghost sm" data-rs="regen" data-id="' + esc(a.id) + '">New code</button> <button class="btn ghost sm" data-rs="set-lead" data-id="' + esc(a.id) + '">Change lead</button> <button class="btn ghost sm" data-rs="reject" data-id="' + esc(a.id) + '">Revoke</button>'
+          : '<button class="btn ghost sm" data-rs="approve" data-id="' + esc(a.id) + '">Approve</button>') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">No reviewed agencies yet.</td></tr>';
+      const opt = (v, cur, label) => '<option value="' + v + '"' + (cur === v ? ' selected' : '') + '>' + esc(label || v) + '</option>';
+      $('matches').innerHTML = ov.matches.map(m => '<details' + (m.status === 'disputed' ? ' open' : '') + ' style="border-bottom:1px solid var(--line);padding:.5rem 0"><summary>@' + esc(m.side_a_handle) + ' vs ' + (m.side_b_handle ? '@' + esc(m.side_b_handle) : '<i>open</i>') +
+        ' · ' + esc(m.format) + ' · ' + esc(m.league) + '-League · <span class="pill' + (m.status === 'live' ? ' live' : m.status === 'disputed' || m.status === 'no_show' ? ' off' : '') + '">' + esc(m.status) + '</span> · ' + esc(when(m.start_at)) + '</summary>' +
+        '<form data-match="' + esc(m.id) + '" style="margin-top:.6rem"><div class="grid-3">' +
+        '<label class="field">Score A<input name="score_a" type="number" min="0" value="' + esc(m.score_a) + '"></label><label class="field">Score B<input name="score_b" type="number" min="0" value="' + esc(m.score_b) + '"></label><label class="field">Winner<select name="winner_side">' +
+        opt('', m.winner_side || '', '—') + opt('a', m.winner_side, 'A @' + m.side_a_handle) + opt('b', m.winner_side, 'B @' + (m.side_b_handle || '')) + opt('draw', m.winner_side, 'Draw') + '</select></label>' +
+        '<label class="field">Rounds A<input name="rounds_a" type="number" min="0" max="3" value="' + esc(m.rounds_a) + '"></label><label class="field">Rounds B<input name="rounds_b" type="number" min="0" max="3" value="' + esc(m.rounds_b) + '"></label><label class="field">Status<select name="status">' +
+        ['open', 'locked', 'live', 'completed', 'no_show', 'disputed', 'expired', 'cancelled'].map(x => opt(x, m.status)).join('') + '</select></label>' +
+        '<label class="field">MVP<input name="mvp_name" value="' + esc(m.mvp_name || '') + '"></label><label class="field">MVP coins<input name="mvp_score" type="number" min="0" value="' + esc(m.mvp_score == null ? '' : m.mvp_score) + '"></label><label class="field">MVP side<select name="mvp_side">' + opt('', m.mvp_side || '', '—') + opt('a', m.mvp_side, 'A') + opt('b', m.mvp_side, 'B') + '</select></label></div>' +
+        '<div class="row small"><label><input type="checkbox" name="no_show_a"' + (m.no_show_a ? ' checked' : '') + '> No-show A</label><label><input type="checkbox" name="no_show_b"' + (m.no_show_b ? ' checked' : '') + '> No-show B</label></div>' +
+        '<p class="muted small">Tracking: ' + esc(m.tracking_note || '—') + ' · seen live A ' + esc(when(m.a_seen_live_at)) + ', B ' + esc(when(m.b_seen_live_at)) + ' · source ' + esc(m.result_source || '—') + '</p>' +
+        '<div class="row"><button class="btn sm">Save changes</button><button class="btn ghost sm" type="button" data-rs="clear-noshow" data-id="' + esc(m.id) + '">Clear no-show flags</button><button class="btn ghost sm" type="button" data-rs="delete-match" data-id="' + esc(m.id) + '">Delete match</button>' +
+        '<button class="btn ghost sm" type="button" data-open="https://4leafsoftware.com/ringside/?match=' + esc(m.id) + '">Open</button></div></form></details>').join('') || '<p class="muted">No matches.</p>';
+      $('mf').value = filter;
+      const w = ov.watcher, on = w && Date.parse(w.expires_at) > Date.now();
+      $('watcher').innerHTML = '<p>' + (on ? 'Running: <b>' + esc(w.holder) + '</b> until ' + esc(when(w.expires_at)) : 'Idle') + ' · last dispatch ' + esc(when(w && w.dispatched_at)) + '</p>' +
+        '<button class="btn ghost sm" data-rs="release">Release lease</button> <span class="muted small">Use only if a watcher crashed and a new one won\'t start.</span>';
+    }
+    const reload = async () => { [ov, cd] = await Promise.all([rs('overview', { match_status: filter }), rs('list_codes')]).then(x => x); draw(); };
+    draw();
+    $('rs-reload').onclick = () => reload().catch(e => say(e.message, true));
+    $('mf').onchange = () => { filter = $('mf').value; reload().catch(e => say(e.message, true)); };
+    busy($('c-make'), $('m'), async () => {
+      const r = await rs('create_code', { label: $('c-label').value });
+      $('c-label').value = '';
+      try { await navigator.clipboard.writeText(r.code); } catch {}
+      $('c-new').innerHTML = 'New code (copied, shown only once): <b class="mono">' + esc(r.code) + '</b>'; $('c-new').className = 'notice'; $('c-new').hidden = false;
+      cd = await rs('list_codes'); draw();
+    });
+    const tool = (btn, action, build, sure) => busy($(btn), $('m'), async () => {
+      const h = $('t-handle').value.trim(); if (!h) throw new Error('Type the @handle first.');
+      if (sure && !confirm(sure.replace('@', '@' + h.replace(/^@/, '')))) return;
+      const r = await rs(action, Object.assign({ handle: h }, build()));
+      say(r.message || 'Done.'); await reload();
+    });
+    tool('t-pinbtn', 'reset_pin', () => ({ new_pin: $('t-pin').value.trim() }));
+    tool('t-leaguebtn', 'set_league', () => ({ league: $('t-league').value }));
+    tool('t-del', 'delete_profile', () => ({}), 'Delete @ and their matches? This can\'t be undone.');
+    main.onsubmit = async e => {
+      const f = e.target; if (!f.dataset.match) return; e.preventDefault();
+      const v = n => f.elements[n].value;
+      try {
+        await rs('edit_match', { match_id: f.dataset.match, score_a: v('score_a'), score_b: v('score_b'), rounds_a: v('rounds_a'), rounds_b: v('rounds_b'), winner_side: v('winner_side'), status: v('status'),
+          no_show_a: f.elements.no_show_a.checked, no_show_b: f.elements.no_show_b.checked, mvp_name: v('mvp_name'), mvp_score: v('mvp_score'), mvp_side: v('mvp_side') });
+        say('Match saved.'); await reload();
+      } catch (err) { say(err.message, true); }
+    };
+    main.onclick = async e => {
+      const b = e.target.closest('[data-rs]'); if (!b) return;
+      const id = b.dataset.id, note = () => { const n = main.querySelector('[data-note="' + id + '"]'); return n ? n.value : ''; };
+      try {
+        switch (b.dataset.rs) {
+          case 'approve': { const r = await rs('approve_agency', { id, note: note() }); say(r.message + ' Join code: ' + r.join_code); break; }
+          case 'reject': if (!confirm('Reject / revoke this agency? Its members are removed from it.')) return; await rs('reject_agency', { id, note: note() }); say('Done.'); break;
+          case 'regen': await rs('regenerate_agency_code', { id }); say('New join code made.'); break;
+          case 'set-lead': { const h = prompt('New lead @handle (must have a Ringside profile):'); if (!h) return; await rs('set_agency_lead', { id, handle: h }); say('Lead updated.'); break; }
+          case 'clear-noshow': await rs('clear_no_show', { match_id: id }); say('No-show flags cleared.'); break;
+          case 'delete-match': if (!confirm('Delete this match? This can\'t be undone.')) return; await rs('delete_match', { match_id: id }); say('Match deleted.'); break;
+          case 'release': await rs('release_watcher'); say('Lease released.'); break;
+          case 'code-toggle': await rs('set_code_active', { id, active: b.dataset.on === '1' }); say(b.dataset.on === '1' ? 'Code turned on.' : 'Code turned off. That person is signed out.'); break;
+          case 'code-delete': if (!confirm('Remove this code? Whoever uses it is signed out for good.')) return; await rs('delete_code', { id }); say('Code removed.'); break;
+          default: return;
+        }
+        await reload();
+      } catch (err) { if (err instanceof Need) render(); else say(err.message, true); }
+    };
+  }
+
+  const VIEWS = { store: storeView, taxes: taxesView, ringside: ringsideView };
 
   $('lock').onclick = async () => {
     if (!confirm('Forget the saved owner password and Leafious key on this PC? You\'ll be asked for them again next time.')) return;

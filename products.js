@@ -73,6 +73,15 @@ window.PRODUCTS = [
     patchNotes: { file: 'patch-notes/leafcast.md' }
   },
   {
+    id: 'ringside',
+    name: 'Ringside',
+    icon: '🥊',
+    category: 'Creator tools',
+    status: 'soon',
+    platforms: ['Web'],
+    summary: 'A battle board for TikTok LIVE creators and agencies: post open PK challenges, lock in fight cards, auto-track battle scores and climb the creator and agency leaderboards.'
+  },
+  {
     id: 'chip',
     name: 'Chip',
     icon: '🎛️',
