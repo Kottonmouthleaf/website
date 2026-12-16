@@ -155,7 +155,7 @@
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="config.js"></script>
-  <script src="products.js?v=4"></script>
+  <script src="products.js?v=5"></script>
   <script>
     // Builds the product cards and filters from products.js.
     // Download buttons follow the switches in config.js.
@@ -194,7 +194,7 @@
           }
           return '<span class="btn btn-disabled">' + name + ' — invite only</span>';
         }).join('');
-        const badge = p.trial && anyLive ? p.trial.badge : allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
+        const badge = (p.trial && anyLive) || allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
         return { badge, html: (caption ? '<p class="beta-caption">' + caption + '</p>' : '') + '<div class="platform-btns">' + btns + '</div>' };
       }
 
