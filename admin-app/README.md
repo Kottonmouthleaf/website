@@ -2,7 +2,7 @@
 
 One window that controls every 4Leaf program: a tab per program (built from the
 website's `products.js`, so new products show up by themselves), plus **Store & PayPal**
-and **Taxes & sales**.
+and **Tax & Compliance**.
 
 - **Leafious tab**: everything the old /admin/leafious page did (PayPal keys, prices,
   trial/beta settings, subscribers), signed with the owner key.
@@ -10,7 +10,13 @@ and **Taxes & sales**.
   status, upload new versions, free codes.
 - **Every tab**: that program's free downloads (Terms/Privacy accepted).
 - **Store & PayPal**: PayPal status, payment alerts, all free downloads.
-- **Taxes & sales**: the Schedule C summary, print to PDF, CSV.
+- **Tax & Compliance**: one ledger for every program (each entry tagged with its program).
+  Filters by program, year, quarter, IRS estimate period, month or custom dates. Sub-tabs:
+  Overview (Schedule C totals, by program, by month), Ledger (search, receipts, hand entries),
+  Quarters (calendar + IRS periods, mark estimated payments paid), States (sales-tax nexus),
+  Illinois sales tax (on/off switch, rate, Account ID, ST-1 helper), Forms & records
+  (1099-K check against PayPal Transaction Search, W-9/1099-NEC, filing checklist), Exports (CSV + PDF).
+  Server side: `/api/admin/tax/*` in `worker/src/index.js`; rules in `worker/src/tax-rules.js`.
 
 The owner password and the Leafious owner key are asked for once, then remembered in
 `%APPDATA%\4Leaf Admin\settings.json`, encrypted with Windows DPAPI (only this Windows
