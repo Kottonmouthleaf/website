@@ -47,6 +47,7 @@ async function route(req, env, ctx) {
   if (p === '/api/subscription/confirm' && m === 'POST') return confirmSubscription(req, env);
   if (p === '/api/paypal/webhook' && m === 'POST') return paypalWebhook(req, env);
   if (p === '/api/free/claim' && m === 'POST') return freeClaim(req, env);
+  if (p === '/api/consent' && m === 'POST') return saveConsent(req, env);
 
   // Programs call these. Gearleaf's "License server URL" is https://4leafsoftware.com/api/gearleaf/v1
   const app = p.match(/^\/api\/([a-z0-9-]+)\/v1\/(activate|check)$/);
@@ -725,6 +726,20 @@ async function freeClaim(req, env) {
   const version = String(b.version || '').trim().slice(0, 60) || null;
   await env.DB.prepare('INSERT INTO free_downloads (product_id, platform, version, email, name, terms_version, agreed_at, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(productId, platform, version, email, name, String(b.terms_version || '').slice(0, 40) || null, now(), req.headers.get('CF-IPCountry') || null).run();
+  return json({ ok: true });
+}
+// Proof that a subscriber agreed to the Terms, the Privacy Policy and the automatic renewal
+// (California and other states require keeping it for at least 3 years). Saved by the
+// subscribe pages right after PayPal approves; it never blocks a purchase.
+async function saveConsent(req, env) {
+  const b = await body(req);
+  if (b.agree_terms !== true || b.agree_privacy !== true || b.agree_renewal !== true) fail(400, 'Missing agreement');
+  const productId = String(b.product_id || '').toLowerCase();
+  if (!/^[a-z0-9-]{1,40}$/.test(productId)) fail(400, 'Unknown product');
+  const t = (v, n) => (v == null || v === '') ? null : String(v).slice(0, n);
+  await env.DB.prepare('INSERT INTO consents (product_id, plan, price, currency, billing_interval, subscription_id, license_key, device, email, terms_version, disclosure, agreed_at, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(productId, t(b.plan, 40), t(b.price, 20), t(b.currency, 8), t(b.interval, 20), t(b.subscription_id, 80), t(b.license_key, 60), t(b.device, 80),
+      b.email ? cleanEmail(b.email).slice(0, 200) : null, t(b.terms_version, 40), t(b.disclosure, 1500), now(), req.headers.get('CF-IPCountry') || null).run();
   return json({ ok: true });
 }
 async function listFreeDownloads(env) {

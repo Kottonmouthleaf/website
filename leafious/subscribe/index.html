@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subscribe to Leafious | 4Leaf Software &amp; Development</title>
+  <meta name="description" content="Pick a Leafious plan." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#05110a" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/store.css?v=3" />
+  <style>
+    .plans { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .plan { padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; background: rgba(10,28,17,.5); transition: border-color .2s, background .2s; text-align: left; font: inherit; color: inherit; }
+    .plan:hover { border-color: var(--neon); }
+    .plan.on { border-color: var(--neon); background: rgba(57,255,136,.08); box-shadow: 0 0 0 3px rgba(57,255,136,.12); }
+    .plan .pname { font-weight: 700; }
+    .plan .pprice { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; margin-top: 6px; }
+    .plan .pper, .plan .pnote { color: var(--muted); font-size: .9rem; }
+    .disclose { padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(232,196,90,.4); background: rgba(232,196,90,.07); color: #f3dc94; font-size: .95rem; }
+    .test { font-family: var(--mono); font-size: .75rem; color: #ffb3b3; border: 1px solid rgba(255,107,107,.45); padding: 4px 10px; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    </a>
+    <nav>
+      <a href="/#products">Products</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/#about">About</a>
+    </nav>
+  </header>
+  <main class="page page-narrow">
+    <p class="eyebrow">Checkout</p>
+    <h1 class="section-title">Subscribe to Leafious</h1>
+    <p class="muted" id="sub" style="margin:-8px 0 20px">Pick a plan. Cancel anytime, online.</p>
+    <div id="testtag"></div>
+
+    <div class="panel">
+      <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">leafious</span><span class="badge badge-available">Subscription</span></div>
+      <div class="panel-body" id="main"><p class="muted">Loading plans…</p></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
+  </footer>
+
+  <script src="/config.js"></script>
+  <script src="/store.js?v=1"></script>
+  <script>
+  (function () {
+    // Leafious subscription checkout. The Leafious app opens this page (through /subscribe)
+    // with ?device=<id>&plan=<monthly|yearly>. Plans, PayPal and license keys come from the
+    // Leafious server (api.4leafsoftware.com); this page adds the legal boxes and the
+    // automatic-renewal disclosure, and saves a record of the person's agreement.
+    const API = 'https://api.4leafsoftware.com';
+    const TERMS_VERSION = '2026-12-16';
+    const q = new URLSearchParams(location.search);
+    const device = /^[a-f0-9]{16,64}$/.test(q.get('device') || '') ? q.get('device') : null;
+    let chosen = q.get('plan') || '';
+    const main = document.getElementById('main');
+    const esc = STORE.esc;
+    const sym = c => ({ USD: '$', CAD: '$', AUD: '$', EUR: '€', GBP: '£' }[c] || (c + ' '));
+    const per = i => i === 'year' ? 'year' : i === 'month' ? 'month' : i;
+    let plans = [], info = null;
+    const plan = () => plans.find(p => p.id === chosen);
+    const S = window.SITE || {}, MAIL = esc(S.contactEmail || S.betaEmail || '');
+    const emailUs = MAIL ? 'email <a href="mailto:' + MAIL + '">' + MAIL + '</a>' : 'email us';
+    const box = text => '<div class="notice">' + text + '</div>';
+
+    function disclosure() {
+      const p = plan(); if (!p) return '';
+      const price = esc(sym(p.currency) + p.price);
+      return '<b>' + esc(p.name) + ' plan: ' + price + ' charged today</b> through PayPal (plus any sales tax), then <b>' + price + ' every ' + esc(per(p.interval)) +
+        ' until you cancel.</b> It renews automatically. Cancel anytime, online: in PayPal go to Settings &rarr; Payments &rarr; Manage automatic payments, or ' + emailUs + '. Cancelling stops the next charge, and you keep Leafious until the end of the ' + esc(per(p.interval)) + ' you paid for.' +
+        (p.interval === 'year' ? ' We&rsquo;ll email you a reminder 30 to 60 days before each yearly renewal.' : '');
+    }
+
+    async function start() {
+      try { info = await (await fetch(API + '/v1/plans' + (q.get('env') ? '?env=' + encodeURIComponent(q.get('env')) : ''))).json(); }
+      catch (e) { main.innerHTML = box('Can&rsquo;t load the plans right now. Please try again in a minute.'); return; }
+      plans = (info.plans || []).filter(p => p.paypalPlanId);
+      if (!info.clientId || !plans.length) { main.innerHTML = box('Subscriptions aren&rsquo;t open yet. Check back soon!'); return; }
+      if (info.env === 'sandbox') document.getElementById('testtag').innerHTML = '<p><span class="test">TEST MODE · no real money</span></p>';
+      if (!plan()) chosen = plans[0].id;
+
+      main.innerHTML = '<div class="plans">' + plans.map(p =>
+        '<button type="button" class="plan" data-id="' + esc(p.id) + '"><div class="pname">' + esc(p.name) + '</div>' +
+        '<div class="pprice">' + esc(sym(p.currency) + p.price) + '</div><div class="pper">per ' + esc(per(p.interval)) + ', renews automatically</div>' +
+        (p.note ? '<div class="pnote">' + esc(p.note) + '</div>' : '') + '</button>').join('') + '</div>' +
+        '<div class="disclose" id="disclose"></div>' +
+        '<div class="agree-group">' +
+        '<label class="agree"><input type="checkbox" class="ok" /><span>I have read and agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a>.</span></label>' +
+        '<label class="agree"><input type="checkbox" class="ok" /><span>I have read and agree to the <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>' +
+        '<label class="agree"><input type="checkbox" class="ok" id="ok-renew" /><span id="renew-text"></span></label></div>' +
+        '<div id="err" class="notice err" hidden></div>' +
+        '<div id="buttons" style="max-width:420px"></div>' +
+        '<p class="muted small">Payments are handled securely by PayPal. You don&rsquo;t need a PayPal account to pay by card. See the <a href="/terms/#sales">subscription terms</a>.</p>';
+
+      const boxes = [...main.querySelectorAll('.ok')];
+      const agreed = () => boxes.every(b => b.checked);
+      const err = t => { const e = document.getElementById('err'); e.textContent = t || ''; e.hidden = !t; };
+      let setButtons = () => {};
+      const pick = id => {
+        chosen = id;
+        main.querySelectorAll('.plan').forEach(el => el.classList.toggle('on', el.dataset.id === id));
+        document.getElementById('disclose').innerHTML = disclosure();
+        const p = plan();
+        document.getElementById('renew-text').innerHTML = 'I understand this plan <b>renews automatically</b> and PayPal will charge ' + esc(sym(p.currency) + p.price) + ' every ' + esc(per(p.interval)) + ' until I cancel.';
+        // Changing the plan changes what they agree to, so they tick the renewal box again.
+        document.getElementById('ok-renew').checked = false; setButtons();
+      };
+      main.querySelectorAll('.plan').forEach(el => el.onclick = () => pick(el.dataset.id));
+      pick(chosen);
+
+      const s = document.createElement('script');
+      s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(info.clientId) + '&vault=true&intent=subscription&enable-funding=card&components=buttons';
+      s.onload = () => paypal.Buttons({
+        style: { shape: 'rect', color: 'gold', layout: 'vertical', label: 'subscribe' },
+        onInit: (d, actions) => { setButtons = () => agreed() ? actions.enable() : actions.disable(); setButtons(); boxes.forEach(b => b.addEventListener('change', setButtons)); },
+        onClick: () => { if (!agreed()) err('Please tick all three boxes first.'); else err(''); },
+        createSubscription: (d, actions) => {
+          if (!agreed()) throw new Error('Agree to the terms first.');
+          return actions.subscription.create({ plan_id: plan().paypalPlanId, custom_id: device || '' });
+        },
+        onApprove: d => { saveConsent(d.subscriptionID); confirmSub(d.subscriptionID, info.env, 0); },
+        onError: () => err('Something went wrong with PayPal. Please try again.')
+      }).render('#buttons');
+      s.onerror = () => err('Couldn\'t load PayPal. Please check your internet and refresh.');
+      document.head.appendChild(s);
+    }
+
+    // Proof of what the person agreed to (kept for the automatic-renewal laws). Never blocks the purchase.
+    function saveConsent(subId) {
+      const p = plan() || {};
+      fetch('/api/consent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ product_id: 'leafious', plan: p.id, price: p.price, currency: p.currency, interval: p.interval, subscription_id: subId,
+          device, terms_version: TERMS_VERSION, agree_terms: true, agree_privacy: true, agree_renewal: true, disclosure: document.getElementById('disclose').textContent }) }).catch(() => {});
+    }
+
+    async function confirmSub(subId, env, tries) {
+      main.innerHTML = box('Finishing up… one moment.');
+      try {
+        const r = await fetch(API + '/v1/checkout/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriptionId: subId, device, env }) });
+        const j = await r.json();
+        if (r.status === 409 && tries < 4) return setTimeout(() => confirmSub(subId, env, tries + 1), 4000);
+        if (!r.ok) throw new Error(j.error || 'Error');
+        document.getElementById('sub').textContent = '';
+        const p = plan() || {};
+        main.innerHTML = '<h2>You&rsquo;re subscribed! 🎉</h2><p class="muted">Here is your license key. Keep it somewhere safe.</p>' +
+          '<div class="key-box" id="key">' + esc(j.licenseKey) + '</div><div><button class="btn btn-ghost btn-sm" type="button" id="copy">Copy key</button></div>' +
+          '<p class="muted">' + (device ? '<b>Go back to Leafious.</b> It unlocks by itself within a minute (or click &ldquo;I already subscribed — check again&rdquo;).'
+                                        : 'Open Leafious and type this key under <b>Have a license key?</b>') +
+          '<br>Using another PC or phone? Type the same key there.</p>' +
+          '<div class="notice"><b>Your plan:</b> ' + esc(p.name || '') + ', ' + esc(sym(p.currency || 'USD') + (p.price || '')) + ' every ' + esc(per(p.interval || '')) + ', renewing automatically until you cancel. ' +
+          'To cancel, go to your PayPal account &rarr; Settings &rarr; Payments &rarr; Manage automatic payments, or ' + emailUs + '. You keep access until the end of the time you paid for. PayPal also emails you a receipt.</div>';
+        document.getElementById('copy').onclick = () => { navigator.clipboard.writeText(j.licenseKey); document.getElementById('copy').textContent = 'Copied ✓'; };
+      } catch (e) {
+        main.innerHTML = '<div class="notice err">' + esc(e.message) + '</div><p class="muted">Your payment is safe. If you were charged and don&rsquo;t get a key, contact us with this code:<br><b class="mono">' + esc(subId) + '</b></p>';
+      }
+    }
+    start();
+  })();
+  </script>
+</body>
+</html>

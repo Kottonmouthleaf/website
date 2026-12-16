@@ -83,3 +83,6 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS free_downloads ( id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, platform TEXT NOT NULL, version TEXT, email TEXT NOT NULL, name TEXT, terms_version TEXT, agreed_at TEXT NOT NULL, country TEXT );
 
 CREATE TABLE IF NOT EXISTS login_attempts (ip TEXT NOT NULL, at INTEGER NOT NULL);
+
+-- Proof that a subscriber agreed to the Terms, Privacy Policy and automatic renewal (keep 3+ years).
+CREATE TABLE IF NOT EXISTS consents ( id INTEGER PRIMARY KEY AUTOINCREMENT, product_id TEXT NOT NULL, plan TEXT, price TEXT, currency TEXT, billing_interval TEXT, subscription_id TEXT, license_key TEXT, device TEXT, email TEXT, terms_version TEXT, disclosure TEXT, agreed_at TEXT NOT NULL, country TEXT );

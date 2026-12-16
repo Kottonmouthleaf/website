@@ -114,7 +114,10 @@
             onInit: (d, actions) => { const set = () => agreed() ? actions.enable() : actions.disable(); set(); agree.forEach(b => b.addEventListener('change', set)); },
             onClick: () => { if (!agreed()) { $('acct-msg').textContent = 'Please check both boxes to agree to the Terms of Service and Privacy Policy.'; $('acct-msg').hidden = false; } else $('acct-msg').hidden = true; },
             createSubscription: async () => { if (!agreed()) throw new Error('Agree to the terms first.'); return (await api('/subscription/create', { body: { license_key: key, account_token: token } })).id; },
-            onApprove: async d => { await api('/subscription/confirm', { body: { license_key: key, account_token: token, subscription_id: d.subscriptionID } }); load(); },
+            onApprove: async d => {
+              fetch('/api/consent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ product_id: 'gearleaf', plan: 'updates', subscription_id: d.subscriptionID,
+                license_key: key, terms_version: '2026-12-16', agree_terms: true, agree_privacy: true, agree_renewal: true, disclosure: (el.previousElementSibling.textContent || '').slice(0, 1500) }) }).catch(() => {});
+              await api('/subscription/confirm', { body: { license_key: key, account_token: token, subscription_id: d.subscriptionID } }); load(); },
             onError: () => { $('acct-msg').textContent = 'PayPal ran into a problem. Please try again.'; $('acct-msg').hidden = false; }
           }).render(el);
         });
