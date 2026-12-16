@@ -7,9 +7,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
-let cred = sessionStorage.getItem(MASTER_KEY)
-  ? { kind: 'master', value: sessionStorage.getItem(MASTER_KEY) }
-  : localStorage.getItem(CODE_KEY) ? { kind: 'code', value: localStorage.getItem(CODE_KEY) } : null;
+sessionStorage.removeItem(MASTER_KEY); // the owner's master sign-in moved to the 4Leaf Admin app
+let cred = localStorage.getItem(CODE_KEY) ? { kind: 'code', value: localStorage.getItem(CODE_KEY) } : null;
 let role = null;
 let data = null;
 
@@ -18,7 +17,7 @@ async function admin(action, payload = {}) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(cred?.kind === 'master' ? { 'x-ringside-admin-key': cred.value } : { 'x-ringside-admin-code': cred?.value || '' }),
+      'x-ringside-admin-code': cred?.value || '',
     },
     body: JSON.stringify({ action, ...payload }),
   });
@@ -229,8 +228,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   cred = { kind: 'code', value: f.code.value.trim() };
   try {
     const r = await admin('login');
-    if (cred.kind === 'master') sessionStorage.setItem(MASTER_KEY, cred.value);
-    else localStorage.setItem(CODE_KEY, cred.value);
+    localStorage.setItem(CODE_KEY, cred.value);
     unlock(r.role);
   } catch (ex) {
     $('#loginErr').textContent = ex.message;
