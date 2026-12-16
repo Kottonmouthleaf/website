@@ -186,6 +186,8 @@
             // the Terms and Privacy Policy. It then serves the newest version.
             return '<a class="btn btn-primary" href="/get/?p=' + esc(p.id) + '&amp;platform=' + k + '">Download for ' + name + ' →</a>';
           }
+          // A product that's already out (it has a trial) shows a platform that isn't ready yet as "coming soon".
+          if (p.trial && anyLive) return '<span class="btn btn-disabled">' + name + ' coming soon</span>';
           if (S.betaEmail) {
             const href = 'mailto:' + S.betaEmail +
               '?subject=' + encodeURIComponent(p.name + ' beta request (' + name + ')') +
