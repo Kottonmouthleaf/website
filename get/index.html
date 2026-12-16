@@ -57,6 +57,7 @@
         <div id="msg" class="notice err" hidden></div>
         <div><button class="btn btn-primary btn-lg" type="submit" id="go" disabled>Get it free ($0) →</button></div>
         <p class="muted small">No payment needed. We only use your email for this download and important updates about it.</p>
+        <p class="muted small" id="trial-note" hidden>The free trial needs no payment details and never turns into a paid plan on its own. If you choose to subscribe later, the plan renews automatically until you cancel, and you can cancel anytime online. <a href="/terms/#sales">Subscription terms</a></p>
       </form>
 
       <div class="panel-body" id="done" hidden>
@@ -112,6 +113,7 @@
     $('p-name').textContent = p.name + (version ? ' ' + version : '');
     const setSub = () => { $('p-sub').textContent = NAMES[$('f-platform').value] + (version ? '' : ' · newest version') + (p.trial ? '. ' + p.trial.text : ''); };
     setSub(); $('f-platform').addEventListener('change', setSub);
+    $('trial-note').hidden = !p.trial;
     // Free or paid? The price lives in one place: worker/src/products.js.
     // A product listed there with a price above $0 is paid, so this page sends people
     // to its store checkout (PayPal) instead. Everything else is a $0 checkout here.
