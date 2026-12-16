@@ -32,8 +32,9 @@
     const w = {}; new Function('window', text)(w); return w[key];
   }
   async function loadProducts() {
-    try { PRODUCTS = await readSiteFile('products.js', 'PRODUCTS') || []; } catch { PRODUCTS = []; }
-    try { CONFIG = await readSiteFile('config.js', 'SITE') || {}; } catch { CONFIG = {}; }
+    const [pr, cf] = await Promise.allSettled([readSiteFile('products.js', 'PRODUCTS'), readSiteFile('config.js', 'SITE')]);
+    PRODUCTS = (pr.status === 'fulfilled' && pr.value) || [];
+    CONFIG = (cf.status === 'fulfilled' && cf.value) || {};
     if (!PRODUCTS.length) PRODUCTS = [{ id: 'leafious', name: 'Leafious', icon: '⚡' }, { id: 'gearleaf', name: 'Gearleaf', icon: '🔧' }];
   }
   function isLive(p) {
@@ -91,7 +92,25 @@
   }
 
   // ---------- shared pieces ----------
-  async function status() { STATUS = await store('/admin/status'); drawTabs(); return STATUS; }
+  // Answers are kept for a few minutes so switching tabs is instant. "Refresh" clears them.
+  const CACHE = {};
+  function cached(key, fn, ms = 180000) {
+    const c = CACHE[key];
+    if (c && Date.now() - c.at < ms) return c.p;
+    const p = fn().catch(e => { delete CACHE[key]; throw e; });
+    CACHE[key] = { at: Date.now(), p };
+    return p;
+  }
+  const forget = (...keys) => keys.forEach(k => delete CACHE[k]);
+  async function status() {
+    const first = !STATUS;
+    STATUS = await cached('status', () => store('/admin/status'), 600000);
+    if (first) drawTabs();
+    return STATUS;
+  }
+  const freeDownloads = () => cached('freedl', () => store('/admin/free-downloads'));
+  const releases = () => cached('releases', () => store('/admin/releases'));
+  const freeCodes = () => cached('freecodes', () => store('/admin/free-licenses'));
   function head(p) {
     const links = [];
     const page = p.storePage || (p.link && p.link.href) || null;
@@ -112,7 +131,7 @@
 
   // ---------- Store & PayPal ----------
   async function storeView() {
-    const s = await status(), fd = await store('/admin/free-downloads');
+    const [s, fd] = await Promise.all([status(), freeDownloads()]);
     const row = (k, v) => '<tr><td>' + esc(k) + '</td><td>' + v + '</td></tr>';
     main.innerHTML = '<h1>Store &amp; PayPal</h1><p class="muted">The 4leafsoftware.com store: PayPal, downloads and free checkouts for every program.</p><div id="m" hidden></div>' +
       '<div class="panel"><h2>Store status</h2><table class="kv"><tbody>' +
@@ -164,55 +183,58 @@
     const p = PRODUCTS.find(x => x.id === id) || PRODUCTS[0];
     if (!p) return;
     if (p.id !== id) { current = p.id; drawTabs(); }
-    const s = await status();
-    const sold = s.products && s.products[p.id];
-    const fd = (await store('/admin/free-downloads')).downloads.filter(x => x.product_id === p.id);
-    let html = head(p) + '<div id="m" hidden></div>';
-    if (p.id === 'leafious') html += '<div id="leafious"><p class="muted">Loading Leafious…</p></div>';
-    if (sold) html += storeProductPanels(p, sold);
-    if (!sold && p.id !== 'leafious') html += '<div class="panel"><h2>Controls</h2><p class="muted">' + esc(p.name) + ' doesn\'t have its own controls yet' +
-      (p.status === 'soon' ? ' (it\'s marked Coming soon on the website)' : '') + '. When you want to sell it, give out codes or change its settings, ask Claude and they\'ll show up in this tab.</p></div>';
-    html += freeDownloadsPanel(fd);
-    main.innerHTML = html;
-    if (sold) await wireStoreProduct(p);
-    if (p.id === 'leafious') await leafiousPanel($('leafious'));
+    // Show the page right away and fill each part as its answer arrives.
+    const isLeaf = p.id === 'leafious';
+    main.innerHTML = head(p) + '<div id="m" hidden></div>' + (isLeaf ? '<div id="leafious"><p class="muted">Loading Leafious…</p></div>' : '') +
+      '<div id="storeinfo"></div>' + (isLeaf ? '' : codesPanels(p)) + '<div id="fd"><div class="panel"><h2>Free downloads</h2><p class="muted">Loading…</p></div></div>';
+    const jobs = [];
+    if (isLeaf) jobs.push(leafiousPanel($('leafious')));
+    else jobs.push(wireCodes(p));
+    jobs.push(status().then(s => { const sp = s.products && s.products[p.id]; if (sp && current === p.id) $('storeinfo').innerHTML = storeInfoPanel(p, sp); }));
+    jobs.push(freeDownloads().then(fd => { if (current === p.id) $('fd').innerHTML = freeDownloadsPanel(fd.downloads.filter(x => x.product_id === p.id)); }));
+    const results = await Promise.allSettled(jobs);
+    const bad = results.find(r => r.status === 'rejected' && r.reason instanceof Need && r.reason.message === 'needlogin') || results.find(r => r.status === 'rejected');
+    if (bad && current === p.id) { if (bad.reason instanceof Need) throw bad.reason; msg($('m'), bad.reason.message + ' (click Refresh to try again)', true); }
   }
 
-  function storeProductPanels(p, sp) {
+  function storeInfoPanel(p, sp) {
     return '<div class="panel"><h2>Store</h2><table class="kv"><tbody>' +
       '<tr><td>On the website</td><td>' + (sp.live ? '<b class="ok">LIVE</b> (people can buy it)' : '<span class="warn">Coming soon</span> (switched off, nobody can buy it yet)') + '</td></tr>' +
       '<tr><td>Price</td><td>$' + esc(sp.lifetime_price) + ' lifetime license + $' + esc(sp.updates_price) + '/year Updates &amp; Priority Support</td></tr></tbody></table>' +
-      '<p class="muted small">Switching it live and changing prices are website changes: ask Claude ("flip ' + esc(p.name) + ' live", "make it $…").</p></div>' +
-      '<div class="panel"><h2>Upload a new version</h2><p class="muted small">Buyers can download a version if it was uploaded before they bought, or while their updates plan is active.</p>' +
-      '<div class="grid-2"><label class="field">Version<input id="r-version" placeholder="1.5.2"></label><label class="field">Program file<input id="r-file" type="file" accept=".exe,.msi,.zip"></label></div>' +
-      '<div id="r-m" hidden></div><button class="btn" id="upload">Upload</button><h3>Versions</h3><div class="table-wrap"><table><thead><tr><th>Version</th><th>File</th><th>Uploaded</th></tr></thead><tbody id="releases"></tbody></table></div></div>' +
-      '<div class="panel"><h2>Give a free code</h2><p class="muted small">Makes a working license key at no charge. Send the code to the person yourself. They can sign in at 4leafsoftware.com/account with their email and the code to download. Free codes don\'t show up in the tax ledger.</p>' +
+      '<p class="muted small">Switching it live and changing prices are website changes: ask Claude ("flip ' + esc(p.name) + ' live", "make it $…").</p></div>';
+  }
+
+  function codesPanels(p) {
+    return '<div class="panel"><h2>Give a code</h2><p class="muted small">Makes a working license key for ' + esc(p.name) + ' at no charge, even before it launches. Send the code to the person yourself. When ' + esc(p.name) + ' asks for a license key, they type it in. They can also sign in at 4leafsoftware.com/account with their email and the code. Free codes don\'t show up in the tax ledger.</p>' +
       '<div class="grid-2"><label class="field">Their email<input id="f-email" type="email" placeholder="name@example.com"></label><label class="field">Their name (optional)<input id="f-name"></label>' +
       '<label class="field">Updates<select id="f-updates"><option value="none">Current version only (no updates)</option><option value="1y">1 year of updates</option><option value="forever">Updates forever</option></select></label>' +
       '<label class="field">Note to yourself (optional)<input id="f-note" placeholder="Why you gave it, e.g. beta tester"></label></div>' +
-      '<div id="f-m" hidden></div><button class="btn" id="give">Make free code</button><h3>Free codes given</h3><div class="table-wrap"><table><thead><tr><th>Code</th><th>Who</th><th>Updates until</th><th>PCs</th><th>Status</th><th></th></tr></thead><tbody id="free"></tbody></table></div></div>';
+      '<div id="f-m" hidden></div><button class="btn" id="give">Make code</button><h3>Codes given</h3><div class="table-wrap"><table><thead><tr><th>Code</th><th>Who</th><th>Updates until</th><th>PCs</th><th>Status</th><th></th></tr></thead><tbody id="free"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></div></div>' +
+      '<div class="panel"><h2>Upload a new version</h2><p class="muted small">Buyers can download a version if it was uploaded before they bought, or while their updates plan is active.</p>' +
+      '<div class="grid-2"><label class="field">Version<input id="r-version" placeholder="1.5.2"></label><label class="field">Program file<input id="r-file" type="file" accept=".exe,.msi,.zip"></label></div>' +
+      '<div id="r-m" hidden></div><button class="btn" id="upload">Upload</button><h3>Versions</h3><div class="table-wrap"><table><thead><tr><th>Version</th><th>File</th><th>Uploaded</th></tr></thead><tbody id="releases"></tbody></table></div></div>';
   }
-  async function wireStoreProduct(p) {
+  async function wireCodes(p) {
     const fill = async () => {
-      const r = await store('/admin/releases');
+      const [r, fl] = await Promise.all([releases(), freeCodes()]);
+      if (current !== p.id) return;
       $('releases').innerHTML = r.releases.filter(x => x.product_id === p.id).map(x => '<tr><td class="mono">' + esc(x.version) + '</td><td>' + esc(x.file_name) + ' <span class="muted small">' + esc(size(x.size)) + '</span></td><td>' + esc(date(x.released_at)) + '</td></tr>').join('') || '<tr><td colspan="3" class="muted">None yet</td></tr>';
-      const fl = await store('/admin/free-licenses');
       const until = x => new Date(x.updates_until).getUTCFullYear() > new Date().getUTCFullYear() + 50 ? 'Forever' : x.updates_until <= x.purchased_at ? 'No updates' : esc(date(x.updates_until));
       $('free').innerHTML = fl.licenses.filter(x => x.product_id === p.id).map(x => '<tr><td class="mono">' + esc(x.license_key) + '</td><td>' + esc(x.customer_name || '') + ' <span class="muted small">' + esc(x.customer_email) + '</span>' +
         (x.note ? '<br><span class="muted small">' + esc(x.note) + '</span>' : '') + '</td><td>' + until(x) + '</td><td>' + esc(x.pcs) + '</td><td>' + esc(x.status) + '</td><td>' +
         (x.status === 'active' ? '<button class="btn ghost sm" data-revoke="' + esc(x.license_key) + '">Turn off</button>' : '') + '</td></tr>').join('') || '<tr><td colspan="6" class="muted">None yet</td></tr>';
     };
-    await fill();
+    const refill = async () => { forget('releases', 'freecodes'); await fill(); };
     busy($('give'), $('f-m'), async () => {
       const r = await store('/admin/free-licenses', { json: { product_id: p.id, email: $('f-email').value, name: $('f-name').value, note: $('f-note').value, updates: $('f-updates').value } });
       $('f-email').value = $('f-name').value = $('f-note').value = '';
-      await fill();
+      await refill();
       $('f-m').innerHTML = 'Free code for ' + esc(r.email) + ': <b class="mono">' + esc(r.license_key) + '</b>'; $('f-m').className = 'notice'; $('f-m').hidden = false;
     });
     $('free').onclick = async e => {
       const k = e.target.dataset && e.target.dataset.revoke;
       if (!k || !confirm('Turn off ' + k + '? ' + p.name + ' will stop accepting it.')) return;
-      try { await store('/admin/free-licenses/revoke', { json: { license_key: k } }); await fill(); } catch (err) { msg($('f-m'), err.message, true); }
+      try { await store('/admin/free-licenses/revoke', { json: { license_key: k } }); await refill(); } catch (err) { msg($('f-m'), err.message, true); }
     };
     busy($('upload'), $('r-m'), async () => {
       const f = $('r-file').files[0], v = $('r-version').value.trim();
@@ -223,8 +245,9 @@
       const q = new URLSearchParams({ product: p.id, version: v, filename: f.name, sha256: sha });
       await store('/admin/releases?' + q, { method: 'PUT', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
       $('r-version').value = ''; $('r-file').value = '';
-      await fill(); msg($('r-m'), 'Uploaded ' + f.name + '.');
+      await refill(); msg($('r-m'), 'Uploaded ' + f.name + '.');
     });
+    await fill();
   }
 
   // ---------- Leafious owner controls (signed with the owner key by the app) ----------
@@ -504,6 +527,7 @@
 
   const VIEWS = { store: storeView, taxes: taxesView, ringside: ringsideView };
 
+  $('refresh').onclick = () => { for (const k of Object.keys(CACHE)) delete CACHE[k]; STATUS = null; render(); };
   $('lock').onclick = async () => {
     if (!confirm('Forget the saved owner password and Leafious key on this PC? You\'ll be asked for them again next time.')) return;
     await local('/local/forget', { json: { what: 'all' } }); render();
