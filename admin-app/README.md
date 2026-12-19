@@ -1,8 +1,26 @@
 # 4Leaf Admin (owner app for Windows)
 
 One window that controls every 4Leaf program: a tab per program (built from the
-website's `products.js`, so new products show up by themselves), plus **Store & PayPal**
-and **Tax & Compliance**.
+website's `products.js`, so new products show up by themselves), plus Home, Find a customer,
+LIVE Stats, PayPal, Prices, Free access, Taxes and the Activity log.
+
+New in 1.3.0:
+- **Home**: what needs you (PayPal problems, tax deadlines, disputes, Ringside applications,
+  keys or passwords left on the Desktop) and this month's numbers.
+- **Find a customer**: one search over store licenses, Leafious keys, payments, free downloads
+  and Terms records (`GET /api/admin/customer`).
+- **PayPal**: one page for the PayPal keys (Leafious and the store share them), Live/Sandbox and alerts.
+- **Prices**: every program's prices with one Save. Store prices are saved in the store's settings
+  table (`POST /api/admin/prices`, overriding `worker/src/products.js`); Leafious prices are
+  published and sent to PayPal in the same step.
+- **Free access**: one form for every program (Leafious keys or store codes).
+- **Activity log**: every change made from the app, kept in `%APPDATA%\4Leaf Admin\activity.log`
+  (no secrets are written).
+- **LIVE Stats** tab: connects with the LIVE Stats address and its ADMIN_TOKEN (saved with DPAPI).
+- Cancel PayPal billing in one click (`POST /api/admin/licenses/cancel-billing`): store licenses by
+  key, Leafious subscriptions by their PayPal ID (Leafious bills through the same PayPal account).
+- Confirm boxes instead of browser pop-ups (type-to-confirm for deletes), a "data on screen is
+  N minutes old" line, and Taxes cut to three sub-tabs with a simpler period picker.
 
 - **Leafious tab**: everything the old /admin/leafious page did (PayPal keys, prices,
   trial/beta settings, subscribers), signed with the owner key.

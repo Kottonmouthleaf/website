@@ -91,6 +91,9 @@ async function route(req, env, ctx) {
     if (p === '/api/admin/free-licenses' && m === 'POST') return giveFreeLicense(req, env);
     if (p === '/api/admin/free-licenses/revoke' && m === 'POST') return revokeFreeLicense(req, env);
     if (p === '/api/admin/releases' && m === 'PUT') return uploadRelease(req, url, env);
+    if (p === '/api/admin/prices' && m === 'POST') return savePrices(req, env);
+    if (p === '/api/admin/customer' && m === 'GET') return findCustomer(url, env);
+    if (p === '/api/admin/licenses/cancel-billing' && m === 'POST') return adminCancelBilling(req, env);
     // Tax & Compliance
     if (p === '/api/admin/tax/center' && m === 'GET') return taxCenter(url, env);
     if (p === '/api/admin/tax/transactions' && m === 'GET') return taxTransactions(url, env);
@@ -121,6 +124,14 @@ const now = () => new Date().toISOString();
 const cents = v => Math.round(parseFloat(v || '0') * 100);
 const dollars = c => (c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2);
 const product = id => PRODUCTS[id] || fail(400, 'Unknown product');
+// Prices set in 4Leaf Admin (settings row 'price:<id>') win over products.js, so the owner
+// can change a price without a website change. products.js stays the default.
+async function priced(env, id) {
+  const prod = product(id);
+  let o = null;
+  try { o = JSON.parse(await setting(env, 'price:' + id) || 'null'); } catch { o = null; }
+  return o ? { ...prod, lifetimePrice: o.lifetime || prod.lifetimePrice, updatesPrice: o.updates || prod.updatesPrice } : prod;
+}
 // Codes, versions and license checks work for EVERY program (the owner can hand out codes
 // before a program launches). Programs not sold in the store get plain keys like LC-XXXX-XXXX-XXXX.
 // Selling and prices still only use PRODUCTS above.
@@ -210,7 +221,8 @@ async function pp(env, method, path, data, extraHeaders = {}) {
 // ---------- store ----------
 async function storeConfig(env) {
   const products = {};
-  for (const [id, p] of Object.entries(PRODUCTS)) {
+  for (const id of Object.keys(PRODUCTS)) {
+    const p = await priced(env, id);
     products[id] = { name: p.name, live: await isLive(env, id), lifetime_price: p.lifetimePrice,
       updates_price: p.updatesPrice, updates_interval: p.updatesInterval, max_activations: p.maxActivations };
   }
@@ -223,7 +235,7 @@ async function storeConfig(env) {
 
 async function createOrder(req, env) {
   const b = await body(req);
-  const prod = product(b.product_id);
+  const prod = await priced(env, b.product_id);
   if (!await isLive(env, b.product_id)) fail(403, prod.name + ' is not on sale yet.');
   const email = cleanEmail(b.email);
   if (!validEmail(email)) fail(400, 'Please enter a valid email address.');
@@ -362,7 +374,7 @@ async function updateRefundTotals(env, sale) {
 
 // ---------- Update & Priority Support subscription ----------
 async function planId(env, id) {
-  const prod = product(id);
+  const prod = await priced(env, id);
   const key = `plan:${ppEnv(env)}:${id}:${prod.updatesInterval}:${prod.updatesPrice}`;
   let plan = await setting(env, key);
   if (plan) return plan;
@@ -495,7 +507,7 @@ async function paypalWebhook(req, env) {
       const lic = await env.DB.prepare('SELECT * FROM licenses WHERE license_key = ?').bind(sub.custom_id || '').first();
       if (!lic) { await recordSubscriptionPayment(env, sub, pay, 'store'); break; } // another program's plan (Leafious)
       const prior = await env.DB.prepare("SELECT COUNT(*) AS n FROM transactions WHERE license_id = ? AND plan_type = 'updates' AND kind != 'refund' AND paypal_transaction_id != ?").bind(lic.id, r.id).first();
-      const price = cents(PRODUCTS[lic.product_id]?.updatesPrice);
+      const price = PRODUCTS[lic.product_id] ? cents((await priced(env, lic.product_id)).updatesPrice) : 0;
       await recordLedger(env, { date: pay.date, id: r.id, kind: prior.n ? 'renewal' : 'sale', product_id: lic.product_id, plan_type: 'updates',
         email: lic.customer_email, state: lic.customer_state, country: lic.customer_country || usCountry(lic.customer_state), gross: pay.gross, fee: pay.fee,
         currency: pay.currency, status: pay.status, license_id: lic.id, subscription_id: sub.id, source: 'store',
@@ -703,10 +715,11 @@ async function accountInfo(req, env) {
     const newer = (await env.DB.prepare('SELECT COUNT(*) AS n FROM releases WHERE product_id = ? AND released_at > ?').bind(l.product_id, l.updates_until).first()).n;
     const downloads = [];
     for (const r of rel) downloads.push({ ...r, url: '/api/download?token=' + await signToken(env, { t: 'dl', l: l.id, p: l.product_id, v: r.version }, 3600) });
+    const pr = PRODUCTS[l.product_id] ? await priced(env, l.product_id) : null;
     out.push({ license_key: l.license_key, product_id: l.product_id, product_name: PRODUCTS[l.product_id]?.name || l.product_id,
       status: l.status, purchased_at: l.purchased_at, updates_until: l.updates_until, max_activations: l.max_activations,
       subscription_id: l.subscription_id, subscription_status: l.subscription_status, activations: acts, downloads, newer_versions: newer,
-      updates_price: PRODUCTS[l.product_id]?.updatesPrice, updates_interval: PRODUCTS[l.product_id]?.updatesInterval });
+      updates_price: pr?.updatesPrice, updates_interval: pr?.updatesInterval });
   }
   return json({ email, licenses: out });
 }
@@ -766,7 +779,8 @@ async function adminStatus(env) {
   let sandbox = 'not checked';
   try { await paypalToken({ ...env, PAYPAL_ENV: 'sandbox' }); sandbox = 'sandbox keys work'; } catch (e) { sandbox = e.message; }
   const products = {};
-  for (const id of Object.keys(PRODUCTS)) products[id] = { name: PRODUCTS[id].name, live: await isLive(env, id), lifetime_price: PRODUCTS[id].lifetimePrice, updates_price: PRODUCTS[id].updatesPrice };
+  for (const id of Object.keys(PRODUCTS)) { const p = await priced(env, id); products[id] = { name: p.name, live: await isLive(env, id), lifetime_price: p.lifetimePrice, updates_price: p.updatesPrice,
+    updates_interval: p.updatesInterval, default_lifetime_price: PRODUCTS[id].lifetimePrice, default_updates_price: PRODUCTS[id].updatesPrice }; }
   return json({ paypal, paypal_sandbox: sandbox, paypal_env: ppEnv(env), webhook: !!await setting(env, 'webhook:' + ppEnv(env)), downloads_storage: !!env.FILES, products,
     licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE COALESCE(source,'paypal') <> 'free'").first()).n,
     free_licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE source = 'free' AND status = 'active'").first()).n,
@@ -914,6 +928,61 @@ async function revokeFreeLicense(req, env) {
   const r = await env.DB.prepare("UPDATE licenses SET status = 'revoked' WHERE license_key = ? AND source = 'free'").bind(key).run();
   if (!r.meta.changes) fail(404, 'Free code not found.');
   return json({ ok: true });
+}
+
+// Owner changes a store price in 4Leaf Admin. New buyers pay it; PayPal gets a new
+// updates plan automatically (planId keys plans by price). Existing subscribers keep theirs.
+async function savePrices(req, env) {
+  const b = await body(req);
+  const id = String(b.product_id || ''); product(id);
+  const ok = v => /^\d{1,5}(\.\d{1,2})?$/.test(String(v || '')) && Number(v) > 0;
+  if (b.reset) { await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind('price:' + id).run(); return json({ ok: true }); }
+  if (!ok(b.lifetime_price) || !ok(b.updates_price)) fail(400, 'Check the prices: use numbers like 299 or 99.00');
+  await setSetting(env, 'price:' + id, JSON.stringify({ lifetime: Number(b.lifetime_price).toFixed(2), updates: Number(b.updates_price).toFixed(2), at: now() }));
+  return json({ ok: true });
+}
+
+// One search box for everything the store knows about a person: licenses (paid and free),
+// PayPal payments, free downloads and Terms/consent records.
+async function findCustomer(url, env) {
+  const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
+  if (q.length < 3) fail(400, 'Type at least 3 letters of an email, name or key.');
+  const like = '%' + q.replace(/[%_]/g, '') + '%';
+  const all = async (sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
+  const licenses = await all(`SELECT l.id, l.license_key, l.product_id, l.customer_email, l.customer_name, l.customer_state, l.status, l.purchased_at, l.updates_until,
+      l.subscription_id, l.subscription_status, COALESCE(l.source,'paypal') AS source, l.note,
+      (SELECT COUNT(*) FROM activations a WHERE a.license_id = l.id) AS pcs
+    FROM licenses l WHERE lower(l.customer_email) LIKE ?1 OR lower(COALESCE(l.customer_name,'')) LIKE ?1 OR lower(l.license_key) LIKE ?1 ORDER BY l.purchased_at DESC LIMIT 50`, like);
+  const payments = await all(`SELECT date, kind, product_id, plan_type, customer_email, gross_amount, sales_tax, paypal_transaction_id, status
+    FROM transactions WHERE lower(COALESCE(customer_email,'')) LIKE ?1 OR lower(paypal_transaction_id) LIKE ?1 ORDER BY date DESC LIMIT 100`, like);
+  const downloads = await all(`SELECT agreed_at, product_id, platform, version, email, name, country FROM free_downloads
+    WHERE lower(email) LIKE ?1 OR lower(COALESCE(name,'')) LIKE ?1 ORDER BY agreed_at DESC LIMIT 50`, like);
+  const consents = await all(`SELECT agreed_at, product_id, plan, price, license_key, subscription_id, email FROM consents
+    WHERE lower(COALESCE(email,'')) LIKE ?1 OR lower(COALESCE(license_key,'')) LIKE ?1 ORDER BY agreed_at DESC LIMIT 50`, like);
+  return json({ q, licenses: licenses.map(l => ({ ...l, program_name: programName(l.product_id) })),
+    payments: payments.map(x => ({ ...x, program_name: programName(x.product_id) })), downloads, consents });
+}
+
+// Owner stops a store license's PayPal billing (Updates & Priority Support) from 4Leaf Admin.
+// Also cancels a Leafious subscription by its PayPal ID: Leafious bills through the same PayPal
+// account (see paypalCreds), so the store can cancel it even though Leafious keeps its own records.
+async function adminCancelBilling(req, env) {
+  const b = await body(req);
+  let lic = null, subId = String(b.subscription_id || '').trim();
+  if (!subId) {
+    lic = await env.DB.prepare('SELECT * FROM licenses WHERE license_key = ?').bind(String(b.license_key || '').trim().toUpperCase()).first();
+    if (!lic || !lic.subscription_id) fail(404, 'That key has no PayPal billing.');
+    subId = lic.subscription_id;
+  }
+  if (!/^I-[A-Z0-9]{6,30}$/.test(subId)) fail(400, 'That doesn\'t look like a PayPal subscription ID (they start with I-).');
+  try {
+    await pp(env, 'POST', '/v1/billing/subscriptions/' + encodeURIComponent(subId) + '/cancel', { reason: 'Cancelled by 4Leaf Software' });
+  } catch (e) {
+    if (!/SUBSCRIPTION_STATUS_INVALID|not.*active/i.test(JSON.stringify(e.paypal || e.message))) throw e;
+  }
+  const sub = await pp(env, 'GET', '/v1/billing/subscriptions/' + encodeURIComponent(subId));
+  if (lic) await applySubscription(env, lic, sub);
+  return json({ ok: true, status: sub.status });
 }
 
 async function listReleases(env) {

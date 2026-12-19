@@ -47,6 +47,19 @@ table.kv td:first-child { color: var(--muted); width: 38%; }
   .panel { border: 0; background: none; } .muted, th { color: #444; } th, td { border-color: #ccc; }
 }
 
+/* Confirm and question boxes */
+.modal-back { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1.2rem 1.4rem; width: min(520px, 92vw); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.modal p { color: var(--muted); }
+.btn.danger { background: var(--bad); color: #2a0505; }
+/* Home */
+ul.todo { list-style: none; margin: 0; padding: 0; }
+ul.todo li { padding: .45rem .6rem .45rem 1.6rem; border-bottom: 1px solid var(--line); position: relative; }
+ul.todo li::before { position: absolute; left: .3rem; }
+ul.todo li.bad::before { content: '●'; color: var(--bad); } ul.todo li.warn::before { content: '●'; color: var(--warn); }
+ul.todo li.info::before { content: '●'; color: var(--muted); } ul.todo li.ok::before { content: '✓'; color: var(--accent); }
+ul.todo a, main a { color: var(--text); }
+pre { background: #04100a; border: 1px solid var(--line); border-radius: 8px; padding: .6rem; overflow: auto; max-height: 300px; }
 /* Tax & Compliance */
 .filters { padding: .8rem 1rem; } .filters .row { margin-bottom: .3rem; }
 label.field.inline { flex-direction: row; align-items: center; gap: .4rem; margin: 0; }
