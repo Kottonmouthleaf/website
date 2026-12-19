@@ -119,9 +119,10 @@
     statdrop: {
       what: 'Your master control for Statdrop. You see and edit every manager, every team and every creator, without signing in on the website. Use the buttons along the top to switch between creators, managers, health and your master key.',
       items: [
+        ['Push stats now', 'Sends the "report so far" notification right now to everyone, one team, or (with the Push stats button on a row) one creator. It doesn\'t change any data. The usual reports on the 15th and month end still go out.'],
         ['All creators', 'Every creator on every team. Filter by team or search. "Recorder" shows if Statdrop is recording them right now: LIVE now, Reconnecting, Error (the red text says why) or Idle (not live).'],
         ['Add creator', 'Starts recording a TikTok @handle. Pick a team, or "No team" to keep them under you.'],
-        ['Choose… (creator)', 'Show stats, open them in Statdrop, move them to another team, change their display name, pause or resume recording, copy or reset their private link, or send them the "report so far" notification.'],
+        ['Choose… (creator)', 'Show stats, open them in Statdrop, move them to another team, change their display name, pause or resume recording, copy or reset their private link, or remove them.'],
         ['Pause recording', 'Stops recording but keeps all their stats. Use this instead of Remove if you might want them back.'],
         ['Remove creator', 'Careful: permanently deletes every LIVE recorded for that creator. You must type their handle to confirm. This is the only thing in Statdrop control that deletes data.'],
         ['Managers', 'People who run a team. Each one has a private link: they open it on their phone and they\'re signed in, and they only see their own team. The key is the same sign-in, typed by hand.'],
@@ -182,6 +183,9 @@
     'Statdrop': 'Your master control for Statdrop: every manager, team and creator.',
     'Open Statdrop': 'Opens the Statdrop app in your browser.',
     'Unlock Statdrop': 'Checks your master key with Statdrop and saves it, encrypted, on this PC.',
+    'Push stats now': 'Sends the "report so far" stats notification now to the creators you picked.',
+    'Push stats': 'Sends this creator their stats so far, as a notification on their phone.',
+    'Send to': 'Everyone, or just one team.',
     'Add manager': 'Creates a manager and shows their sign-in link and key to send them.',
     'Add creator': 'Starts recording this TikTok @handle.',
     'All creators': 'Every creator on every team.',

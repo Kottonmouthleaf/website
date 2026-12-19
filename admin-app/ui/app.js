@@ -644,7 +644,10 @@
     const creators = cr.creators || [], managers = mg.managers || [], now = cr.now || Date.now() / 1000;
     const teamOpts = sel => '<option value="none"' + (sel === 'none' ? ' selected' : '') + '>No team (mine)</option>' + managers.map(x => '<option value="' + esc(x.id) + '"' + (String(sel) === String(x.id) ? ' selected' : '') + '>' + esc(x.name) + '\'s team</option>').join('');
     const counts = { live: 0, error: 0, reconnecting: 0 }; creators.forEach(c => { const s = c.recorder && c.recorder.status; if (counts[s] != null) counts[s]++; });
-    body.innerHTML = '<div class="panel"><h2>Add a creator</h2><p class="muted small">Type their TikTok @handle (with or without the @). Statdrop starts recording their LIVEs automatically. They don\'t need to sign in.</p>' +
+    body.innerHTML = '<div class="panel"><h2>📣 Push stats now</h2><p class="muted small">Sends the "report so far" notification right now: each creator gets their stats for this period on their phone. The normal reports on the 15th and the last day of the month still go out as usual.</p>' +
+      '<div class="row"><label class="field inline">Send to<select id="ps-who"><option value="all">Everyone (' + creators.length + ' creators)</option>' +
+      '<option value="none">No team (mine)</option>' + managers.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '\'s team</option>').join('') + '</select></label><button class="btn" id="ps-go">Push stats now</button></div><div id="ps-m" hidden></div></div>' +
+      '<div class="panel"><h2>Add a creator</h2><p class="muted small">Type their TikTok @handle (with or without the @). Statdrop starts recording their LIVEs automatically. They don\'t need to sign in.</p>' +
       '<div class="grid-3"><label class="field">@handle<input id="cr-h" placeholder="@name" autocomplete="off"></label><label class="field">Display name (optional)<input id="cr-dn"></label><label class="field">Team<select id="cr-team">' + teamOpts('none') + '</select></label></div>' +
       '<button class="btn" id="cr-add">Add creator</button><div id="cr-m" hidden></div></div>' +
       '<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Creators (' + creators.length + ')</h2><span class="small muted">' + counts.live + ' LIVE now · ' + counts.reconnecting + ' reconnecting · ' + (counts.error ? '<b class="bad">' + counts.error + ' with errors</b>' : '0 with errors') + '</span></div>' +
@@ -659,11 +662,32 @@
         return '<tr><td><b>@' + esc(c.handle) + '</b>' + (c.displayName ? '<div class="muted small">' + esc(c.displayName) + '</div>' : '') + '</td><td>' + (c.managerName ? esc(c.managerName) : '<span class="muted">No team</span>') + '</td>' +
           '<td>' + (c.active ? '<span class="ok">On</span>' : '<span class="warn">Paused</span>') + '</td>' +
           '<td><span class="pill ' + cls + '">' + esc(label) + '</span><div class="muted small">last event ' + esc(sdAgo(rec.last_event_at, now)) + '</div>' + (rec.last_error ? '<div class="bad small" title="' + esc(rec.last_error) + '">' + esc(String(rec.last_error).slice(0, 90)) + (rec.error_count ? ' (' + esc(rec.error_count) + '×)' : '') + '</div>' : '') + '</td>' +
-          '<td class="num">' + esc(Array.isArray(c.devices) ? c.devices.length : c.devices || 0) + '</td><td><select data-cr="' + esc(c.handle) + '"><option value="">Choose…</option><option value="stats">Show stats</option><option value="open">Open in Statdrop</option><option value="move">Move to another team…</option><option value="name">Change display name</option>' +
-          (c.active ? '<option value="pause">Pause recording</option>' : '<option value="resume">Resume recording</option>') + '<option value="link">Copy their private link</option><option value="relink">Reset their private link…</option><option value="notify">Send "report so far" notification…</option><option value="remove">Remove creator (deletes stats)…</option></select></td></tr>';
+          '<td class="num">' + esc(Array.isArray(c.devices) ? c.devices.length : c.devices || 0) + '</td><td class="row" style="flex-wrap:nowrap"><button class="btn ghost sm" data-push="' + esc(c.handle) + '">Push stats</button><select data-cr="' + esc(c.handle) + '"><option value="">Choose…</option><option value="stats">Show stats</option><option value="open">Open in Statdrop</option><option value="move">Move to another team…</option><option value="name">Change display name</option>' +
+          (c.active ? '<option value="pause">Pause recording</option>' : '<option value="resume">Resume recording</option>') + '<option value="link">Copy their private link</option><option value="relink">Reset their private link…</option><option value="remove">Remove creator (deletes stats)…</option></select></td></tr>';
       }).join('') || '<tr><td colspan="6" class="muted">' + (creators.length ? 'No creators match.' : 'No creators yet. Add one above.') + '</td></tr>';
     };
     draw();
+    const pushTo = async (list, out) => {
+      let ok = 0; const bad = [];
+      for (const c of list) {
+        msg(out, 'Pushing stats… ' + (ok + bad.length + 1) + ' of ' + list.length);
+        try { await sd('POST', '/creators/' + encodeURIComponent(c.handle) + '/notify'); ok++; } catch (e) { if (e instanceof Need) throw e; bad.push('@' + c.handle + ' (' + e.message + ')'); }
+      }
+      msg(out, 'Stats pushed to ' + ok + ' of ' + list.length + ' creator(s).' + (bad.length ? ' Not sent: ' + bad.join(', ') + '.' : ''), bad.length > 0 && ok === 0);
+    };
+    busy($('ps-go'), $('ps-m'), async () => {
+      const who = $('ps-who').value, label = $('ps-who').selectedOptions[0].textContent;
+      const list = creators.filter(c => who === 'all' || (who === 'none' ? c.managerId == null : String(c.managerId) === who));
+      if (!list.length) throw new Error('Nobody to send to: that team has no creators.');
+      if (!await ask({ title: 'Push stats to ' + list.length + ' creator(s)?', text: 'Every creator in <b>' + esc(label) + '</b> gets a notification with their stats so far this period.', ok: 'Push stats now' })) return;
+      await pushTo(list, $('ps-m'));
+    });
+    $('cr-rows').addEventListener('click', async e => {
+      const b = e.target.closest('[data-push]'); if (!b) return;
+      const c = creators.find(x => x.handle === b.dataset.push);
+      if (!await ask({ title: 'Push stats to @' + c.handle + '?', text: 'They get a notification with their stats so far this period.', ok: 'Push stats now' })) return;
+      try { await pushTo([c], $('cr-out')); } catch (err) { if (err instanceof Need) render(); else msg($('cr-out'), err.message, true); }
+    });
     $('cr-f').onchange = () => { SD.team = $('cr-f').value; draw(); };
     $('cr-q').oninput = () => { SD.q = $('cr-q').value.trim(); draw(); };
     busy($('cr-add'), $('cr-m'), async () => {
