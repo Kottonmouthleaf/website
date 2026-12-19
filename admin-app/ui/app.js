@@ -45,19 +45,38 @@
   const pill = p => isLive(p) && p.status !== 'soon' ? '<span class="pill live">' + (p.status === 'beta' ? 'Beta' : 'Live') + '</span>' : '<span class="pill off">Soon</span>';
 
   // ---------- tabs ----------
-  let current = location.hash.slice(1) || 'leafious';
+  const OLD_TABS = { store: 'payments' }; // tabs renamed in 1.3.0
+  let current = OLD_TABS[location.hash.slice(1)] || location.hash.slice(1) || 'home';
+  let ARG = ''; // optional detail for the next page, e.g. which program to preselect
   function drawTabs() {
     const b = (id, icon, name, extra) => '<button data-tab="' + esc(id) + '"' + (id === current ? ' class="on"' : '') + '><span>' + icon + '</span><span>' + esc(name) + '</span>' + (extra || '') + '</button>';
-    $('tabs').innerHTML = '<div class="group">Programs</div>' + PRODUCTS.map(p => b(p.id, esc(p.icon || '•'), p.name, pill(p))).join('') + (PRODUCTS.some(p => p.id === 'ringside') ? '' : b('ringside', '🥊', 'Ringside')) +
-      '<div class="group">Business</div>' + b('store', '🛒', 'Store & PayPal') + b('taxes', '🧾', 'Tax & Compliance');
+    $('tabs').innerHTML = b('home', '🏠', 'Home') + b('customers', '🔎', 'Find a customer') +
+      '<div class="group">Programs</div>' + PRODUCTS.map(p => b(p.id, esc(p.icon || '•'), p.name, pill(p))).join('') + (PRODUCTS.some(p => p.id === 'ringside') ? '' : b('ringside', '🥊', 'Ringside')) +
+      b('livestats', '📈', 'LIVE Stats') +
+      '<div class="group">Business</div>' + b('payments', '💳', 'PayPal') + b('prices', '🏷️', 'Prices') + b('free', '🎁', 'Free access') + b('taxes', '🧾', 'Taxes') + b('activity', '📜', 'Activity log');
   }
   $('tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
-  function go(id) { current = id; location.hash = id; drawTabs(); render(); }
+  function go(id, arg) { current = OLD_TABS[id] || id; ARG = arg || ''; location.hash = current; drawTabs(); render(); }
+  // Any button with data-go="tab" (and optional data-arg) jumps to that tab.
+  document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); go(g.dataset.go, g.dataset.arg); } });
+
+  let STAMP = 0;
+  function drawStamp() {
+    if (!STAMP) { $('stamp').textContent = ''; return; }
+    const mins = Math.floor((Date.now() - STAMP) / 60000);
+    $('stamp').textContent = 'Data on screen: ' + (mins < 1 ? 'just loaded' : mins === 1 ? '1 minute old' : mins + ' minutes old');
+    $('stamp').className = 'small ' + (mins >= 10 ? 'warn' : 'muted');
+  }
+  setInterval(drawStamp, 30000);
 
   async function render() {
     const id = current, view = VIEWS[id] || productView;
     main.innerHTML = '<p class="muted">Loading…</p>';
-    try { await view(id); }
+    TOUCHED = [];
+    try {
+      await view(id);
+      if (id === current) { STAMP = Math.min(Date.now(), ...TOUCHED); drawStamp(); }
+    }
     catch (e) {
       if (id !== current) return;
       if (e instanceof Need && e.message === 'needlogin') return storeLogin();
@@ -73,6 +92,36 @@
       try { await fn(); } catch (e) { if (e instanceof Need) render(); else msg(out, e.message, true); } finally { btn.disabled = false; }
     };
   }
+
+  // ---------- confirm and question boxes (instead of the browser's plain pop-ups) ----------
+  // ask({ title, text, ok, danger, type, check }) resolves to { checked } when confirmed, or null.
+  //   type: a word the owner must type to confirm (for things that can't be undone)
+  //   check: a checkbox label, e.g. "Also cancel PayPal billing"
+  function ask(o) {
+    return new Promise(resolve => {
+      const box = document.createElement('div');
+      box.className = 'modal-back';
+      box.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h2>' + esc(o.title) + '</h2>' + (o.text ? '<p>' + o.text + '</p>' : '') +
+        (o.check ? '<label class="small" style="display:flex;gap:.5rem;align-items:flex-start;margin:.4rem 0"><input type="checkbox" id="mq-check"' + (o.checked ? ' checked' : '') + '><span>' + esc(o.check) + '</span></label>' : '') +
+        (o.type ? '<label class="field"><span>Type <b class="mono">' + esc(o.type) + '</b> to confirm</span><input id="mq-type" autocomplete="off" spellcheck="false"></label>' : '') +
+        (o.input != null ? '<label class="field">' + esc(o.label || '') + '<input id="mq-in" value="' + esc(o.input) + '"' + (o.inputType ? ' type="' + esc(o.inputType) + '"' : '') + '></label>' : '') +
+        '<div class="row" style="justify-content:flex-end;margin-top:.8rem"><button class="btn ghost" id="mq-no" type="button">Cancel</button><button class="btn' + (o.danger ? ' danger' : '') + '" id="mq-ok" type="button">' + esc(o.ok || 'OK') + '</button></div></div>';
+      document.body.appendChild(box);
+      const okBtn = box.querySelector('#mq-ok'), typed = box.querySelector('#mq-type'), inp = box.querySelector('#mq-in');
+      const close = v => { box.remove(); document.removeEventListener('keydown', key); resolve(v); };
+      const sync = () => { if (typed) okBtn.disabled = typed.value.trim().toLowerCase() !== String(o.type).toLowerCase(); };
+      const key = e => { if (e.key === 'Escape') close(null); if (e.key === 'Enter' && !okBtn.disabled) okBtn.click(); };
+      if (typed) { typed.oninput = sync; sync(); }
+      box.querySelector('#mq-no').onclick = () => close(null);
+      box.onclick = e => { if (e.target === box) close(null); };
+      okBtn.onclick = () => close({ checked: !!(box.querySelector('#mq-check') || {}).checked, value: inp ? inp.value : undefined });
+      document.addEventListener('keydown', key);
+      (typed || inp || okBtn).focus();
+    });
+  }
+  // askText asks for one value; resolves to the text, or null when cancelled.
+  const askText = async (title, label, value, text) => { const r = await ask({ title, label, input: value == null ? '' : String(value), text, ok: 'Save' }); return r ? r.value : null; };
+  const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
 
   // ---------- one-time unlocks ----------
   function storeLogin() {
@@ -94,11 +143,15 @@
   // ---------- shared pieces ----------
   // Answers are kept for a few minutes so switching tabs is instant. "Refresh" clears them.
   const CACHE = {};
+  // TOUCHED collects when each answer used by the current page was fetched, so the sidebar
+  // can say how old the numbers on screen are.
+  let TOUCHED = [];
   function cached(key, fn, ms = 180000) {
     const c = CACHE[key];
-    if (c && Date.now() - c.at < ms) return c.p;
+    if (c && Date.now() - c.at < ms) { TOUCHED.push(c.at); return c.p; }
     const p = fn().catch(e => { delete CACHE[key]; throw e; });
     CACHE[key] = { at: Date.now(), p };
+    TOUCHED.push(CACHE[key].at);
     return p;
   }
   const forget = (...keys) => keys.forEach(k => delete CACHE[k]);
@@ -129,21 +182,362 @@
       '</tbody></table></div></div>';
   }
 
-  // ---------- Store & PayPal ----------
-  async function storeView() {
-    const [s, fd] = await Promise.all([status(), freeDownloads()]);
-    const row = (k, v) => '<tr><td>' + esc(k) + '</td><td>' + v + '</td></tr>';
-    main.innerHTML = '<h1>Store &amp; PayPal</h1><p class="muted">The 4leafsoftware.com store: PayPal, downloads and free checkouts for every program.</p><div id="m" hidden></div>' +
-      '<div class="panel"><h2>Store status</h2><table class="kv"><tbody>' +
-      row('PayPal', (s.paypal === 'connected' ? '<span class="ok">connected</span>' : '<span class="bad">' + esc(s.paypal) + '</span>') + ' (' + esc(s.paypal_env) + ')') +
-      row('PayPal payment alerts', s.webhook ? '<span class="ok">connected</span>' : '<span class="bad">not connected yet</span>') +
-      row('Download storage', s.downloads_storage ? '<span class="ok">ready</span>' : '<span class="bad">not set up yet</span>') +
-      row('Licenses sold', esc(s.licenses)) + row('Free codes given', esc(s.free_licenses || 0)) + row('Free downloads (Terms accepted)', esc(s.free_downloads || 0)) +
-      Object.entries(s.products).map(([id, p]) => row(p.name, (p.live ? '<b class="ok">LIVE</b>' : 'Coming soon (switched off)') + ' · $' + esc(p.lifetime_price) + ' + $' + esc(p.updates_price) + '/yr updates')).join('') +
-      '</tbody></table><div class="row" style="margin-top:.8rem"><button class="btn ghost sm" id="connect">Connect PayPal payment alerts</button><button class="btn ghost sm" data-open="https://www.paypal.com/businessmanager">Open PayPal</button></div>' +
-      '<p class="muted small">Connecting alerts lets sales, renewals and refunds reach the store automatically. Safe to click again.</p></div>' +
-      freeDownloadsPanel(fd.downloads, 'Free downloads (all programs)');
-    busy($('connect'), $('m'), async () => { msg($('m'), 'Connecting…'); await store('/admin/connect-paypal', { json: {} }); await storeView(); msg($('m'), 'PayPal payment alerts are connected.'); });
+  // ---------- Home: everything that needs you, on one page ----------
+  const thisMonth = () => { const n = new Date(), y = n.getFullYear(), m = n.getMonth() + 1; return [y + '-' + pad2(m) + '-01', y + '-' + pad2(m) + '-' + pad2(new Date(y, m, 0).getDate())]; };
+  const daysUntil = d => Math.ceil((new Date(d + 'T23:59:59').getTime() - Date.now()) / 864e5);
+  const leafState = () => cached('leafstate', () => leaf('getState'));
+  const leafSubs = () => cached('leafsubs', () => leaf('listSubscribers'));
+  const leafDevs = () => cached('leafdevs', () => leaf('listDevices'));
+  const rsOverview = () => cached('rsov', () => rs('overview', { match_status: 'active' }));
+  const leafCfg = st => { try { const e = JSON.parse(st.config); return JSON.parse(new TextDecoder().decode(b64d(e.payload))); } catch { return {}; } };
+
+  async function homeView() {
+    document.title = '4Leaf Admin';
+    main.innerHTML = '<h1>Home</h1><p class="muted">What needs you, and how things are going. Click any item to go there.</p>' +
+      '<div id="h-safety"></div><div class="panel"><h2>Needs attention</h2><ul class="todo" id="h-todo"><li class="muted">Checking…</li></ul></div>' +
+      '<div class="panel"><h2>This month</h2><div class="cards" id="h-cards"><p class="muted">Loading…</p></div></div>' +
+      '<div class="panel"><h2>Quick actions</h2><div class="row">' +
+      '<button class="btn ghost sm" data-go="free">🎁 Give free access</button><button class="btn ghost sm" data-go="customers">🔎 Find a customer</button>' +
+      '<button class="btn ghost sm" data-go="prices">🏷️ Change a price</button><button class="btn ghost sm" data-go="taxes">🧾 Taxes</button><button class="btn ghost sm" data-go="activity">📜 What did I change?</button></div></div>';
+    const todo = [], add = (level, text, goTo, arg) => todo.push({ level, text, goTo, arg });
+    const [from, to] = thisMonth();
+    const [safety, s, tax, ls, ldev, ro, lst] = await Promise.allSettled([
+      local('/local/safety'), status(), cached('home-tax', () => store('/admin/tax/center?' + new URLSearchParams({ from, to, program: 'all' }))),
+      leafState(), leafDevs(), rsOverview(), local('/local/state')]);
+    const needLogin = [s, tax, ro].some(r => r.status === 'rejected' && r.reason instanceof Need && r.reason.message === 'needlogin');
+    if (needLogin) return storeLogin();
+
+    if (safety.status === 'fulfilled' && safety.value.found.length) {
+      $('h-safety').innerHTML = '<div class="notice err"><b>⚠️ Keys or passwords are sitting on your Desktop.</b> Anyone using this PC, a cloud sync or a screen share can see them. Move them to a USB stick or a password manager, then delete them from the Desktop.<ul class="small">' +
+        safety.value.found.map(f => '<li class="mono">' + esc(f.path) + (f.dir ? ' (folder)' : '') + '</li>').join('') + '</ul><span class="muted small">This only looks at file names. Nothing is opened or sent anywhere.</span></div>';
+    }
+    if (s.status === 'fulfilled') {
+      const st = s.value;
+      if (st.paypal !== 'connected') add('bad', 'The website store can\'t reach PayPal: ' + st.paypal, 'payments');
+      else if (!st.webhook) add('bad', 'PayPal payment alerts aren\'t connected, so renewals and refunds won\'t reach the store.', 'payments');
+      if (!st.downloads_storage) add('warn', 'Download storage isn\'t set up, so buyers can\'t download programs.', 'payments');
+    } else add('bad', 'Couldn\'t load the store: ' + s.reason.message);
+    if (tax.status === 'fulfilled') {
+      const d = tax.value;
+      const open = d.disputes.filter(x => !/RESOLVED|CLOSED/i.test(x.status || ''));
+      if (open.length) add('bad', open.length + ' open PayPal dispute(s). Answer them in PayPal\'s Resolution Center.', 'taxes');
+      const due = d.filings.filter(f => f.status !== 'done' && f.status !== 'not_needed' && f.due_date && daysUntil(f.due_date) <= 30)
+        .sort((a, b) => a.due_date.localeCompare(b.due_date));
+      for (const f of due) { const n = daysUntil(f.due_date); add(n < 0 ? 'bad' : 'warn', f.form + ' (' + f.period + ') ' + (n < 0 ? 'was due ' + -n + ' days ago' : n === 0 ? 'is due today' : 'is due in ' + n + ' days') + ', ' + date(f.due_date + 'T12:00:00'), 'taxes', 'forms'); }
+      if (!d.filings.length) add('warn', 'Your tax deadlines aren\'t on the checklist yet. Add the usual ones in one click.', 'taxes', 'forms');
+      const t = d.totals;
+      $('h-cards').innerHTML = card('Money in', cts(t.gross_receipts), t.sales + ' payment' + (t.sales === 1 ? '' : 's')) + card('Kept after fees and refunds', '<b>' + cts(t.net_income) + '</b>', cts(t.merchant_fees) + ' PayPal fees') +
+        card('Sales tax collected', cts(t.sales_tax), 'Owed to Illinois') +
+        (s.status === 'fulfilled' ? card('Licenses sold (all time)', esc(s.value.licenses), esc(s.value.free_licenses || 0) + ' free codes given') + card('Free downloads (all time)', esc(s.value.free_downloads || 0), 'Terms accepted') : '') +
+        (ldev.status === 'fulfilled' ? (() => { const dv = ldev.value.devices || [], on = dv.filter(x => x.last && Date.now() - new Date(x.last).getTime() < 20 * 60e3).length; return card('Leafious devices', dv.length, on + ' online now'); })() : '');
+    } else { $('h-cards').innerHTML = '<p class="bad">' + esc(tax.reason.message) + '</p>'; }
+    if (ls.status === 'fulfilled') {
+      const cfg = leafCfg(ls.value), env = cfg.env === 'live' ? 'live' : 'sandbox', pp = (ls.value.paypal || {})[env] || {};
+      if (cfg.mode && cfg.mode !== 'unlimited') {
+        if (!pp.clientId) add('bad', 'Leafious asks people to pay, but no PayPal ' + env + ' keys are saved.', 'payments');
+        else if (!pp.webhookId) add('warn', 'Leafious PayPal payment alerts (' + env + ') are off.', 'payments');
+        if (env === 'sandbox') add('warn', 'Leafious is taking TEST money (Sandbox). Switch to Live on the PayPal page when you\'re ready.', 'payments');
+      }
+    } else if (ls.reason instanceof Need) add('warn', 'Leafious is locked on this PC. Unlock it once with your owner key file.', 'leafious');
+    if (ro.status === 'fulfilled') {
+      const o = ro.value;
+      if (o.pending.length) add('warn', o.pending.length + ' Ringside agency application(s) waiting for you.', 'ringside');
+      const disp = o.matches.filter(m => m.status === 'disputed').length;
+      if (disp) add('warn', disp + ' disputed Ringside match(es) to settle.', 'ringside');
+    }
+    if (lst.status === 'fulfilled' && !lst.value.livestats) add('info', 'LIVE Stats isn\'t connected to this app yet.', 'livestats');
+    const order = { bad: 0, warn: 1, info: 2 };
+    todo.sort((a, b) => order[a.level] - order[b.level]);
+    $('h-todo').innerHTML = todo.map(t => '<li class="' + t.level + '">' + (t.goTo ? '<a href="#" data-go="' + esc(t.goTo) + '" data-arg="' + esc(t.arg || '') + '">' + esc(t.text) + '</a>' : esc(t.text)) + '</li>').join('') ||
+      '<li class="ok">All clear. Nothing needs you right now.</li>';
+  }
+
+  // ---------- Find a customer: one search across every program ----------
+  async function customersView() {
+    document.title = '4Leaf Admin · Find a customer';
+    main.innerHTML = '<h1>Find a customer</h1><p class="muted">Type an email, a name or a license key. Searches the store (every program), Leafious, payments, free downloads and Terms agreements at once.</p>' +
+      '<div class="panel"><div class="row"><input id="c-q" placeholder="name@example.com, Mike, GL-ABCDE…" style="flex:1;min-width:260px" value="' + esc(ARG) + '"><button class="btn" id="c-go">Search</button></div><div id="c-m" hidden></div></div><div id="c-out"></div>';
+    const run = async () => {
+      const q = $('c-q').value.trim();
+      if (q.length < 3) throw new Error('Type at least 3 letters.');
+      ARG = q;
+      $('c-out').innerHTML = '<p class="muted">Searching…</p>';
+      const lq = q.toLowerCase();
+      const [st, lf] = await Promise.allSettled([store('/admin/customer?q=' + encodeURIComponent(q)), leafSubs()]);
+      if (st.status === 'rejected' && st.reason instanceof Need) throw st.reason;
+      const r = st.status === 'fulfilled' ? st.value : { licenses: [], payments: [], downloads: [], consents: [] };
+      const lsubs = lf.status === 'fulfilled' ? (lf.value.subscribers || []).filter(x => [x.key, x.email, x.name, x.note, x.subscriptionId].some(v => v && String(v).toLowerCase().includes(lq))) : [];
+      const keyRows = r.licenses.map(l => {
+        const billing = l.subscription_id && /ACTIVE|SUSPENDED/i.test(l.subscription_status || '');
+        return '<tr><td><b>' + esc(l.program_name) + '</b></td><td class="mono">' + esc(l.license_key) + '</td><td>' + esc(l.customer_name || '') + ' <span class="muted small">' + esc(l.customer_email) + '</span>' + (l.note ? '<br><span class="muted small">' + esc(l.note) + '</span>' : '') + '</td><td>' +
+          (l.source === 'free' ? 'Free code' : 'Bought ' + esc(date(l.purchased_at))) + '</td><td>' + esc(l.status) + (l.subscription_id ? '<br><span class="muted small">Billing: ' + esc((l.subscription_status || '').toLowerCase()) + '</span>' : '') + '</td><td>' + esc(l.pcs) + '</td><td>' +
+          (l.source === 'free' && l.status === 'active' ? '<button class="btn ghost sm" data-free-off="' + esc(l.license_key) + '">Turn off</button> ' : '') +
+          (billing ? '<button class="btn ghost sm" data-cancel="' + esc(l.license_key) + '">Cancel billing</button>' : '') + '</td></tr>';
+      }).concat(lsubs.map((x, i) => '<tr><td><b>Leafious</b></td><td class="mono">' + esc(x.key) + '</td><td>' + esc([x.name, x.email, x.note].filter(Boolean).join(' · ') || 'No name') + '</td><td>' + esc(x.plan || (x.subscriptionId ? 'Subscription' : 'Free key')) + '</td><td>' +
+        (x.revoked ? '<span class="bad">turned off</span>' : esc(x.status || '')) + (x.activeUntil ? '<br><span class="muted small">until ' + esc(date(x.activeUntil)) + '</span>' : '') + '</td><td>' + esc((x.devices || []).length) + '</td><td>' + leafActionSelect(x, 'c-' + i) + '</td></tr>'));
+      const tbl = (title, headers, rows, empty) => '<div class="panel"><h2>' + title + '</h2><div class="table-wrap"><table><thead><tr>' + headers.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + (rows.join('') || '<tr><td colspan="' + headers.length + '" class="muted">' + empty + '</td></tr>') + '</tbody></table></div></div>';
+      $('c-out').innerHTML = (st.status === 'rejected' ? '<div class="notice err">Store search failed: ' + esc(st.reason.message) + '</div>' : '') + (lf.status === 'rejected' && !(lf.reason instanceof Need) ? '<div class="notice err">Leafious search failed: ' + esc(lf.reason.message) + '</div>' : '') +
+        (lf.status === 'rejected' && lf.reason instanceof Need ? '<div class="notice">Leafious keys weren\'t searched because Leafious is locked on this PC. <a href="#" data-go="leafious">Unlock it</a>.</div>' : '') +
+        tbl('Keys and licenses', ['Program', 'Key', 'Who', 'How they got it', 'Status', 'Devices', ''], keyRows, 'No keys match.') +
+        tbl('Payments', ['Date', 'Program', 'Type', 'Total', 'Email', 'PayPal ID'], r.payments.map(x => '<tr><td>' + esc(date(x.date)) + '</td><td>' + esc(x.program_name) + ' <span class="muted small">' + esc(x.plan_type || '') + '</span></td><td>' + esc(x.kind) + '</td><td class="num">' + cts((x.kind === 'refund' ? -1 : 1) * x.gross_amount) + '</td><td>' + esc(x.customer_email || '') + '</td><td class="mono small">' + esc(x.paypal_transaction_id) + '</td></tr>'), 'No payments match.') +
+        tbl('Free downloads', ['Date', 'Program', 'Who', 'Country'], r.downloads.map(x => '<tr><td>' + esc(date(x.agreed_at)) + '</td><td>' + esc(x.product_id) + ' <span class="muted small">' + esc(x.platform) + ' ' + esc(x.version || '') + '</span></td><td>' + esc(x.name || '') + ' <span class="muted small">' + esc(x.email) + '</span></td><td>' + esc(x.country || '') + '</td></tr>'), 'No free downloads match.') +
+        tbl('Terms agreed at checkout', ['Date', 'Program', 'Plan', 'Email or key'], r.consents.map(x => '<tr><td>' + esc(nice(x.agreed_at)) + '</td><td>' + esc(x.product_id) + '</td><td>' + esc([x.plan, x.price].filter(Boolean).join(' $')) + '</td><td class="small">' + esc(x.email || x.license_key || x.subscription_id || '') + '</td></tr>'), 'None.');
+      wireLeafActions($('c-out'), lsubs, () => { forget('leafsubs'); return run(); }, $('c-m'));
+    };
+    busy($('c-go'), $('c-m'), run);
+    $('c-q').onkeydown = e => { if (e.key === 'Enter') $('c-go').click(); };
+    $('c-out').addEventListener('click', async e => {
+      const off = e.target.closest('[data-free-off]'), can = e.target.closest('[data-cancel]');
+      try {
+        if (off) {
+          if (!await ask({ title: 'Turn off ' + off.dataset.freeOff + '?', text: 'The program stops accepting this code.', ok: 'Turn off', danger: true })) return;
+          await store('/admin/free-licenses/revoke', { json: { license_key: off.dataset.freeOff } }); forget('freecodes'); msg($('c-m'), 'Code turned off.'); await run();
+        }
+        if (can) {
+          if (!await ask({ title: 'Cancel PayPal billing?', text: 'PayPal stops charging for Updates &amp; Priority Support on <b class="mono">' + esc(can.dataset.cancel) + '</b>. Their license keeps working, and they keep updates until the paid time runs out.', ok: 'Cancel billing', danger: true })) return;
+          const r = await store('/admin/licenses/cancel-billing', { json: { license_key: can.dataset.cancel } }); msg($('c-m'), 'Billing cancelled (PayPal says: ' + String(r.status || '').toLowerCase() + ').'); await run();
+        }
+      } catch (err) { if (err instanceof Need) render(); else msg($('c-m'), err.message, true); }
+    });
+    if (ARG) $('c-go').click(); else $('c-q').focus();
+  }
+
+  // ---------- PayPal: one page for every program ----------
+  async function paymentsView() {
+    document.title = '4Leaf Admin · PayPal';
+    main.innerHTML = '<h1>PayPal</h1><p class="muted">One PayPal business account takes the money for every program. Set it up here once.</p><div id="m" hidden></div>' +
+      '<div class="panel"><h2>1. Your PayPal app keys</h2><p class="muted small">Paste the Client ID and Secret of your PayPal app (developer.paypal.com → Apps &amp; Credentials, top switch on <b>Live</b> for real money). Saving checks them with PayPal and turns on payment alerts. ' +
+      'Leafious and the website store (Gearleaf and the rest) both use these keys, unless Cloudflare has its own PAYPAL_CLIENT_ID set.</p>' +
+      '<table class="kv"><tbody id="pp-status"><tr><td colspan="2" class="muted">Loading…</td></tr></tbody></table>' +
+      '<div class="grid-2" style="margin-top:.8rem"><label class="field">Which<select id="p-env"><option value="live">Live (real money)</option><option value="sandbox">Sandbox (test money)</option></select></label><label class="field">Client ID<input id="p-id" autocomplete="off" spellcheck="false"></label></div>' +
+      '<label class="field">Secret<input id="p-secret" type="password" autocomplete="off"></label><div id="p-m" hidden></div><button class="btn" id="p-save">Save PayPal keys</button></div>' +
+      '<div class="panel"><h2>2. Real money or test money</h2><p class="muted small">Leafious can switch between Live and Sandbox here. The website store follows the PAYPAL_ENV setting on Cloudflare (now: <b id="store-env">…</b>).</p>' +
+      '<div class="row"><label class="field inline">Leafious takes<select id="l-env"><option value="live">Live (real money)</option><option value="sandbox">Sandbox (test money)</option></select></label><button class="btn ghost sm" id="l-env-save">Save</button></div><div id="e-m" hidden></div></div>' +
+      '<div class="panel"><h2>3. Payment alerts</h2><p class="muted small">Alerts let sales, renewals and refunds reach the store and the tax ledger on their own. Safe to click again.</p>' +
+      '<div class="row"><button class="btn ghost sm" id="connect">Connect payment alerts (store)</button><button class="btn ghost sm" data-open="https://www.paypal.com/businessmanager">Open PayPal</button></div><div id="a-m" hidden></div></div>' +
+      '<p class="muted small">Prices live on the <a href="#" data-go="prices">Prices</a> page.</p>';
+    let state = null;
+    const [s, ls] = await Promise.allSettled([status(), leafState()]);
+    if (s.status === 'rejected' && s.reason instanceof Need) throw s.reason;
+    const draw = () => {
+      const rows = [];
+      if (s.status === 'fulfilled') {
+        const st = s.value;
+        $('store-env').textContent = st.paypal_env === 'live' ? 'Live' : 'Sandbox';
+        rows.push(['Website store', (st.paypal === 'connected' ? '<span class="ok">connected</span>' : '<span class="bad">' + esc(st.paypal) + '</span>') + ' (' + esc(st.paypal_env) + ') · alerts ' + (st.webhook ? '<span class="ok">on</span>' : '<span class="bad">off</span>') +
+          ' · downloads ' + (st.downloads_storage ? '<span class="ok">ready</span>' : '<span class="bad">not set up</span>')]);
+      } else rows.push(['Website store', '<span class="bad">' + esc(s.reason.message) + '</span>']);
+      if (state) {
+        const cfg = leafCfg(state), pl = state.paypal || {};
+        for (const w of ['live', 'sandbox']) {
+          const p = pl[w] || {}, n = Object.keys(p.planmap || {}).filter(k => !k.includes('@')).length;
+          rows.push(['Leafious ' + (w === 'live' ? 'Live' : 'Sandbox'), !p.clientId ? '<span class="bad">no keys</span>' : '<span class="ok">keys saved</span> · alerts ' + (p.webhookId ? '<span class="ok">on</span>' : '<span class="bad">off</span>') + ' · prices sent: ' + (n ? '<span class="ok">' + n + '</span>' : '<span class="bad">none</span>') + (cfg.env === w ? ' · <b>in use</b>' : '')]);
+        }
+        $('l-env').value = cfg.env === 'live' ? 'live' : 'sandbox';
+      } else rows.push(['Leafious', '<span class="warn">locked on this PC.</span> <a href="#" data-go="leafious">Unlock it</a> to see or change its PayPal keys.']);
+      $('pp-status').innerHTML = rows.map(([a, b]) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>').join('');
+    };
+    if (ls.status === 'fulfilled') state = ls.value;
+    draw();
+    const refresh = async () => { forget('leafstate', 'status'); STATUS = null; state = await leafState(); try { await status(); } catch { } draw(); };
+    busy($('p-save'), $('p-m'), async () => {
+      const env = $('p-env').value, clientId = $('p-id').value.trim(), secret = $('p-secret').value.trim();
+      if (!clientId || !secret) throw new Error('Paste both the Client ID and the Secret.');
+      await leaf('setPaypal', { env, clientId, secret });
+      $('p-id').value = ''; $('p-secret').value = '';
+      await refresh(); msg($('p-m'), 'PayPal ' + env + ' keys saved and checked with PayPal.' + (state && ((state.paypal || {})[env] || {}).planmap ? '' : ' Next: open Prices and click Save so Leafious\'s prices reach PayPal.'));
+    });
+    busy($('l-env-save'), $('e-m'), async () => {
+      if (!state) throw new Error('Unlock Leafious first.');
+      const env = $('l-env').value, cfg = leafCfg(state);
+      if (cfg.env === env) return msg($('e-m'), 'Already set to ' + env + '.');
+      if (cfg.mode && cfg.mode !== 'unlimited') {
+        const pp = (state.paypal || {})[env] || {};
+        if (!pp.clientId) throw new Error('Save the PayPal ' + env + ' keys first (step 1), or people won\'t be able to pay.');
+        if (!(cfg.plans || []).every(p => { const m = (pp.planmap || {})[p.id]; return m && m.paypalPlanId && m.price === p.price && m.interval === p.interval; }))
+          await leaf('syncPlans', { env, plans: cfg.plans || [] });
+      }
+      if (env === 'live' && !await ask({ title: 'Switch Leafious to real money?', text: 'From the next check-in, people who subscribe in Leafious pay real money through PayPal Live.', ok: 'Switch to Live' })) return;
+      await publishLeafious({ ...cfg, env });
+      await refresh(); msg($('e-m'), 'Leafious now takes ' + (env === 'live' ? 'real money (Live).' : 'test money (Sandbox).'));
+    });
+    busy($('connect'), $('a-m'), async () => { msg($('a-m'), 'Connecting…'); await store('/admin/connect-paypal', { json: {} }); forget('status'); STATUS = null; await status(); draw(); msg($('a-m'), 'PayPal payment alerts are connected.'); });
+  }
+
+  // Leafious settings are a signed file; this saves a new one (the app signs it with the owner key).
+  async function publishLeafious(next) {
+    const now = new Date();
+    next = { ...next, v: next.v || 1, seq: Math.max(now.getTime(), (next.seq || 0) + 1), issued: now.toISOString() };
+    await local('/local/leafious/publish', { body: JSON.stringify(next), headers: { 'Content-Type': 'application/json' } });
+    forget('leafstate');
+  }
+
+  // ---------- Prices: every program, one Save each ----------
+  async function pricesView() {
+    document.title = '4Leaf Admin · Prices';
+    main.innerHTML = '<h1>Prices</h1><p class="muted">Change a price and click Save. PayPal is updated in the same step. New buyers pay the new price; people who already pay keep theirs.</p><div id="pr-store"><p class="muted">Loading…</p></div><div id="pr-leaf"></div>' +
+      '<p class="muted small">Putting a program on sale (or taking it off) is still a switch in the website\'s config.js. Ask Claude to "put Gearleaf on sale".</p>';
+    const [s, ls] = await Promise.allSettled([status(), leafState()]);
+    if (s.status === 'rejected') { if (s.reason instanceof Need) throw s.reason; $('pr-store').innerHTML = '<div class="notice err">' + esc(s.reason.message) + '</div>'; }
+    else {
+      const prods = Object.entries(s.value.products);
+      $('pr-store').innerHTML = prods.map(([id, p]) => '<div class="panel"><h2>' + esc(p.name) + ' ' + (p.live ? '<span class="pill live">On sale</span>' : '<span class="pill off">Not on sale yet</span>') + '</h2>' +
+        '<div class="grid-2"><label class="field">Lifetime license ($, one time)<input data-p="' + esc(id) + '" data-f="lifetime" inputmode="decimal" value="' + esc(p.lifetime_price) + '"></label>' +
+        '<label class="field">Updates &amp; Priority Support ($ per ' + esc(String(p.updates_interval || 'YEAR').toLowerCase()) + ')<input data-p="' + esc(id) + '" data-f="updates" inputmode="decimal" value="' + esc(p.updates_price) + '"></label></div>' +
+        '<div id="pm-' + esc(id) + '" hidden></div><div class="row"><button class="btn sm" data-save="' + esc(id) + '">Save ' + esc(p.name) + ' prices</button>' +
+        (p.default_lifetime_price && (p.default_lifetime_price !== p.lifetime_price || p.default_updates_price !== p.updates_price) ? '<button class="link" data-reset="' + esc(id) + '">Back to the website default ($' + esc(p.default_lifetime_price) + ' + $' + esc(p.default_updates_price) + ')</button>' : '') + '</div></div>').join('');
+      $('pr-store').querySelectorAll('[data-save]').forEach(b => busy(b, $('pm-' + b.dataset.save), async () => {
+        const id = b.dataset.save, v = f => $('pr-store').querySelector('[data-p="' + id + '"][data-f="' + f + '"]').value.trim().replace(/^\$/, '');
+        await store('/admin/prices', { json: { product_id: id, lifetime_price: v('lifetime'), updates_price: v('updates') } });
+        forget('status'); STATUS = null; await pricesView(); msg($('pm-' + id), 'Saved. The website shows the new price within a minute.');
+      }));
+      $('pr-store').querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => {
+        if (!await ask({ title: 'Use the website default price?', text: 'Removes the price you set here.', ok: 'Use default' })) return;
+        try { await store('/admin/prices', { json: { product_id: b.dataset.reset, reset: true } }); forget('status'); STATUS = null; await pricesView(); } catch (e) { msg($('pm-' + b.dataset.reset), e.message, true); }
+      });
+    }
+    if (ls.status === 'rejected') {
+      $('pr-leaf').innerHTML = '<div class="panel"><h2>Leafious</h2><p class="muted">' + (ls.reason instanceof Need ? 'Leafious is locked on this PC. <a href="#" data-go="leafious">Unlock it</a> to change its prices.' : esc(ls.reason.message)) + '</p></div>';
+      return;
+    }
+    const state = ls.value, cfg = leafCfg(state);
+    $('pr-leaf').innerHTML = '<div class="panel"><h2>Leafious subscriptions</h2>' + (cfg.mode === 'unlimited' ? '<p class="muted small">Leafious is free for everyone right now (no paywall), so nobody pays these yet.</p>' : '') +
+      (cfg.plans || []).map((p, i) => '<div class="grid-3"><label class="field">Name<input data-i="' + i + '" data-f="name" value="' + esc(p.name) + '"></label>' +
+        '<label class="field">Price (' + esc(p.currency || 'USD') + ')<input data-i="' + i + '" data-f="price" inputmode="decimal" value="' + esc(p.price) + '"></label>' +
+        '<label class="field">Every<select data-i="' + i + '" data-f="interval"><option value="month"' + (p.interval === 'month' ? ' selected' : '') + '>month</option><option value="year"' + (p.interval === 'year' ? ' selected' : '') + '>year</option></select></label></div>').join('') +
+      '<div id="pl-m" hidden></div><button class="btn sm" id="pl-save">Save Leafious prices</button></div>';
+    busy($('pl-save'), $('pl-m'), async () => {
+      const plans = JSON.parse(JSON.stringify(cfg.plans || []));
+      $('pr-leaf').querySelectorAll('[data-i]').forEach(el => { plans[+el.dataset.i][el.dataset.f] = el.value.trim().replace(/^\$/, ''); });
+      for (const p of plans) if (!/^\d+(\.\d{1,2})?$/.test(p.price) || Number(p.price) <= 0) throw new Error('Check the prices: use numbers like 9.99');
+      const next = plans.map(p => ({ ...p, price: Number(p.price).toFixed(2) }));
+      const sent = [];
+      for (const env of ['live', 'sandbox']) if (((state.paypal || {})[env] || {}).clientId) { msg($('pl-m'), 'Sending prices to PayPal (' + env + ')…'); await leaf('syncPlans', { env, plans: next }); sent.push(env); }
+      msg($('pl-m'), 'Saving…');
+      await publishLeafious({ ...cfg, plans: next });
+      await pricesView();
+      msg($('pl-m'), 'Saved' + (sent.length ? ' and sent to PayPal (' + sent.join(' and ') + ').' : '. No PayPal keys are saved yet, so add them on the PayPal page before anyone can pay.') + ' Apps pick it up at their next check-in.');
+    });
+  }
+
+  // ---------- Free access: one form for every program ----------
+  const freeCodes2 = () => freeCodes();
+  async function freeView() {
+    document.title = '4Leaf Admin · Free access';
+    const progs = PRODUCTS.filter(p => p.id !== 'ringside');
+    const pre = ARG && progs.some(p => p.id === ARG) ? ARG : (progs[0] || {}).id;
+    main.innerHTML = '<h1>Free access</h1><p class="muted">Give someone a working key for any program, at no charge. Send them the key yourself; they type it in where the program asks for a license key. Free keys aren\'t income, so they stay out of the tax ledger.</p>' +
+      '<div class="panel"><h2>Give a key</h2><div class="grid-2"><label class="field">Program<select id="g-prog">' + progs.map(p => '<option value="' + esc(p.id) + '"' + (p.id === pre ? ' selected' : '') + '>' + esc(p.icon || '') + ' ' + esc(p.name) + '</option>').join('') + '</select></label>' +
+      '<label class="field">Their email<input id="g-email" type="email" placeholder="name@example.com"></label><label class="field">Their name (optional)<input id="g-name"></label>' +
+      '<label class="field" id="g-len-l">How long<select id="g-len"></select></label></div><label class="field">Note to yourself (optional)<input id="g-note" placeholder="Why you gave it, e.g. beta tester"></label>' +
+      '<p class="muted small" id="g-help"></p><div id="g-m" hidden></div><button class="btn" id="g-go">Make key</button></div>' +
+      '<div class="panel"><h2>Keys you\'ve given</h2><div id="g-list-m" hidden></div><div class="table-wrap"><table><thead><tr><th>Program</th><th>Key</th><th>Who</th><th>Lasts</th><th>Devices</th><th>Status</th><th></th></tr></thead><tbody id="g-list"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody></table></div></div>' +
+      '<div id="g-fd"></div>';
+    const LEAF_LEN = [['7', '7 days'], ['30', '30 days'], ['90', '3 months'], ['365', '1 year'], ['36500', 'Forever']], STORE_LEN = [['none', 'Current version only (no updates)'], ['1y', 'Current version + 1 year of updates'], ['forever', 'Updates forever']];
+    const setForm = () => {
+      const leafy = $('g-prog').value === 'leafious';
+      $('g-len').innerHTML = (leafy ? LEAF_LEN : STORE_LEN).map(([v, n]) => '<option value="' + v + '"' + (v === '30' || v === 'none' ? ' selected' : '') + '>' + n + '</option>').join('');
+      $('g-len-l').firstChild.textContent = leafy ? 'How long' : 'Updates';
+      $('g-help').textContent = leafy ? 'In Leafious they tap "Have a license key?". The email is just for your records.' : 'They can also sign in at 4leafsoftware.com/account with this email and the key to download it.';
+    };
+    $('g-prog').onchange = setForm; setForm();
+    let lsubs = [];
+    const fill = async () => {
+      const [fc, lf] = await Promise.allSettled([freeCodes2(), leafSubs()]);
+      if (fc.status === 'rejected' && fc.reason instanceof Need) throw fc.reason;
+      const name = id => (PRODUCTS.find(p => p.id === id) || { name: id }).name;
+      const until = x => new Date(x.updates_until).getUTCFullYear() > new Date().getUTCFullYear() + 50 ? 'Updates forever' : x.updates_until <= x.purchased_at ? 'No updates' : 'Updates until ' + esc(date(x.updates_until));
+      lsubs = lf.status === 'fulfilled' ? (lf.value.subscribers || []).filter(x => !x.subscriptionId) : [];
+      const rows = (fc.status === 'fulfilled' ? fc.value.licenses : []).map(x => ({ at: x.purchased_at, html: '<tr><td><b>' + esc(name(x.product_id)) + '</b></td><td class="mono">' + esc(x.license_key) + '</td><td>' + esc(x.customer_name || '') + ' <span class="muted small">' + esc(x.customer_email) + '</span>' +
+        (x.note ? '<br><span class="muted small">' + esc(x.note) + '</span>' : '') + '</td><td>' + until(x) + '</td><td>' + esc(x.pcs) + '</td><td>' + esc(x.status) + '</td><td>' + (x.status === 'active' ? '<button class="btn ghost sm" data-revoke="' + esc(x.license_key) + '">Turn off</button>' : '') + '</td></tr>' }))
+        .concat(lsubs.map((x, i) => ({ at: x.created || '', html: '<tr><td><b>Leafious</b></td><td class="mono">' + esc(x.key) + '</td><td>' + esc([x.name, x.email, x.note].filter(Boolean).join(' · ') || 'No name') + '</td><td>' + (x.activeUntil ? 'Until ' + esc(date(x.activeUntil)) : '') + '</td><td>' + esc((x.devices || []).length) + '</td><td>' +
+          (x.revoked ? '<span class="bad">turned off</span>' : esc(x.status || '')) + '</td><td>' + leafActionSelect(x, 'g-' + i) + '</td></tr>' })));
+      $('g-list').innerHTML = rows.map(r => r.html).join('') || '<tr><td colspan="7" class="muted">None yet.</td></tr>';
+      if (lf.status === 'rejected') msg($('g-list-m'), lf.reason instanceof Need ? 'Leafious keys aren\'t listed because Leafious is locked on this PC.' : 'Leafious: ' + lf.reason.message, !(lf.reason instanceof Need));
+      wireLeafActions($('g-list'), lsubs, async () => { forget('leafsubs'); await fill(); }, $('g-list-m'));
+    };
+    busy($('g-go'), $('g-m'), async () => {
+      const prog = $('g-prog').value, email = $('g-email').value.trim(), nm = $('g-name').value.trim(), note = $('g-note').value.trim();
+      let key;
+      if (prog === 'leafious') {
+        const r = await leaf('createFreeLicense', { days: +$('g-len').value, note: [nm, email, note].filter(Boolean).join(' · ') });
+        key = r.lic && r.lic.key; forget('leafsubs');
+      } else {
+        if (!email) throw new Error('Type their email. They use it with the key to sign in at 4leafsoftware.com/account.');
+        const r = await store('/admin/free-licenses', { json: { product_id: prog, email, name: nm, note, updates: $('g-len').value } });
+        key = r.license_key; forget('freecodes');
+      }
+      $('g-email').value = $('g-name').value = $('g-note').value = '';
+      const copied = await copy(key);
+      $('g-m').innerHTML = 'Key ready' + (copied ? ' (copied)' : '') + ': <b class="mono">' + esc(key) + '</b>. Send it to them.'; $('g-m').className = 'notice'; $('g-m').hidden = false;
+      await fill();
+    });
+    $('g-list').addEventListener('click', async e => {
+      const k = e.target.dataset && e.target.dataset.revoke; if (!k) return;
+      if (!await ask({ title: 'Turn off ' + k + '?', text: 'The program stops accepting this key.', ok: 'Turn off', danger: true })) return;
+      try { await store('/admin/free-licenses/revoke', { json: { license_key: k } }); forget('freecodes'); await fill(); msg($('g-list-m'), 'Key turned off.'); } catch (err) { msg($('g-list-m'), err.message, true); }
+    });
+    await fill();
+    freeDownloads().then(fd => { if (current === 'free') $('g-fd').innerHTML = freeDownloadsPanel(fd.downloads, 'Free downloads (all programs)'); }).catch(() => {});
+  }
+
+  // ---------- Activity log ----------
+  async function activityView() {
+    document.title = '4Leaf Admin · Activity log';
+    const r = await local('/local/activity');
+    main.innerHTML = '<h1>Activity log</h1><p class="muted">Every change made from this app on this PC, newest first. Passwords, keys and secrets are never written here.</p>' +
+      '<div class="panel"><div class="row"><select id="a-area"><option value="">Everything</option>' + [...new Set(r.entries.map(x => x.area))].sort().map(a => '<option>' + esc(a) + '</option>').join('') + '</select>' +
+      '<input id="a-q" placeholder="Search…" style="flex:1;min-width:200px"><label class="small row"><input type="checkbox" id="a-bad"> Only failed</label></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>When</th><th>Where</th><th>What</th><th>Details</th><th>Result</th></tr></thead><tbody id="a-rows"></tbody></table></div>' +
+      '<p class="muted small">Saved in <span class="mono">' + esc(r.file) + '</span></p></div>';
+    const NAMES = { 'free-licenses': 'gave a free key', 'free-licenses/revoke': 'turned off a free key', releases: 'uploaded a version', prices: 'changed a price', 'connect-paypal': 'connected payment alerts', 'licenses/cancel-billing': 'cancelled PayPal billing',
+      'tax/settings': 'changed sales tax settings', 'tax/entry': 'added a ledger entry', 'tax/entry/delete': 'deleted a ledger entry', 'tax/filings': 'updated the filing checklist', 'tax/sync': 'checked with PayPal',
+      createFreeLicense: 'gave a free key', revoke: 'turned off a key', restore: 'restored a key', deleteLicense: 'deleted a key', grantTime: 'gave free days', removeDevice: 'removed a device', setDeviceLimit: 'changed the device limit', setDeviceNote: 'labelled a device', setPaypal: 'saved PayPal keys', syncPlans: 'sent prices to PayPal' };
+    const draw = () => {
+      const area = $('a-area').value, q = $('a-q').value.trim().toLowerCase(), bad = $('a-bad').checked;
+      const list = r.entries.filter(x => (!area || x.area === area) && (!bad || !x.ok) && (!q || JSON.stringify(x).toLowerCase().includes(q)));
+      $('a-rows').innerHTML = list.slice(0, 500).map(x => '<tr><td class="small">' + esc(nice(x.at)) + '</td><td>' + esc(x.area) + '</td><td>' + esc(NAMES[x.action] || x.action.replace(/_/g, ' ')) + '</td><td class="small">' + esc(x.detail || '') + '</td><td>' +
+        (x.ok ? '<span class="ok">done</span>' : '<span class="bad">failed</span> <span class="small">' + esc(x.error || '') + '</span>') + '</td></tr>').join('') || '<tr><td colspan="5" class="muted">Nothing yet. Changes you make from now on show up here.</td></tr>';
+    };
+    $('a-area').onchange = draw; $('a-q').oninput = draw; $('a-bad').onchange = draw; draw();
+  }
+
+  // ---------- LIVE Stats ----------
+  const ls = (method, path) => local('/local/livestats/call', { json: { method, path } });
+  async function livestatsView() {
+    document.title = '4Leaf Admin · LIVE Stats';
+    const st = await local('/local/state');
+    const head = '<div class="head"><span class="icon">📈</span><div><h1>LIVE Stats</h1><div class="muted small">TikTok LIVE analytics for creators · recorder on Cloudflare</div></div>' +
+      (st.livestats ? '<div class="row" style="margin-left:auto"><button class="btn ghost sm" data-open="' + esc(st.livestatsUrl + '/app/') + '">Open the LIVE Stats app</button></div>' : '') + '</div><div id="m" hidden></div>';
+    if (!st.livestats) {
+      main.innerHTML = head + '<div class="panel" style="max-width:640px"><h2>Connect LIVE Stats</h2><p class="muted small">Paste the web address of your LIVE Stats app (like https://tiktok-live-reporter.you.workers.dev) and its sign-in code (the ADMIN_TOKEN you set on Cloudflare). This app remembers them on this PC, locked to your Windows account.</p>' +
+        '<label class="field">Web address<input id="ls-url" placeholder="https://….workers.dev"></label><label class="field">Sign-in code<input id="ls-tok" type="password" autocomplete="off"></label><div id="ls-m" hidden></div><button class="btn" id="ls-go">Connect</button></div>';
+      busy($('ls-go'), $('ls-m'), async () => { await local('/local/livestats/setup', { json: { url: $('ls-url').value, token: $('ls-tok').value } }); render(); });
+      return;
+    }
+    main.innerHTML = head + '<div class="panel"><h2>Health</h2><div id="ls-health" class="muted">Checking…</div></div>' +
+      '<div class="panel"><h2>Run a job now</h2><p class="muted small">These normally run on their own schedule. Use them to check things or catch up after a problem.</p><div class="row">' +
+      '<button class="btn ghost sm" data-job="watch">Check who is LIVE now</button><button class="btn ghost sm" data-job="report&dry=1">Preview reports (no notifications)</button>' +
+      '<button class="btn ghost sm" data-job="report">Send report notifications now</button><button class="btn ghost sm" data-job="resend">Resend failed notifications</button><button class="btn ghost sm" data-job="cleanup">Delete data older than 180 days</button></div>' +
+      '<div id="ls-job" hidden></div><pre id="ls-out" class="small" hidden></pre></div>' +
+      '<div class="panel"><h2>Creators being tracked</h2><div id="ls-roster" class="muted">Loading…</div><p class="muted small">Add, pause or remove creators, see reports and share private links in the LIVE Stats app itself.</p></div>' +
+      '<p><button class="link" id="ls-forget">Disconnect LIVE Stats from this app</button></p>';
+    ls('GET', '/health').then(h => { $('ls-health').innerHTML = '<span class="ok">Up</span> <span class="small mono">' + esc(h.text != null ? h.text : JSON.stringify(h)).slice(0, 300) + '</span>'; })
+      .catch(e => { $('ls-health').innerHTML = '<span class="bad">Not answering: ' + esc(e.message) + '</span>'; });
+    ls('GET', '/admin/roster').then(r => {
+      const list = Array.isArray(r) ? r : r.roster || r.creators || r.handles || [];
+      $('ls-roster').innerHTML = list.length ? '<div class="row">' + list.map(c => '<span class="pill">' + esc(typeof c === 'string' ? '@' + c.replace(/^@/, '') : '@' + String(c.handle || c.unique_id || c.username || JSON.stringify(c)).replace(/^@/, '')) + (c && c.paused ? ' (paused)' : '') + '</span>').join('') + '</div>'
+        : '<span class="muted">No creators yet.</span>';
+    }).catch(e => { if (e instanceof Need) render(); else $('ls-roster').innerHTML = '<span class="bad">' + esc(e.message) + '</span>'; });
+    main.querySelectorAll('[data-job]').forEach(b => busy(b, $('ls-job'), async () => {
+      const job = b.dataset.job;
+      if (job === 'report' && !await ask({ title: 'Send report notifications now?', text: 'Every creator gets a push notification with their stats so far. Reports still save on the 15th and the last day of the month as usual.', ok: 'Send now' })) return;
+      if (job === 'cleanup' && !await ask({ title: 'Delete old data now?', text: 'Raw LIVE data older than 180 days is deleted. Saved reports stay. This runs on its own anyway.', ok: 'Delete old data', danger: true })) return;
+      msg($('ls-job'), 'Running…');
+      const r = await ls('POST', '/admin/run?job=' + job);
+      msg($('ls-job'), 'Done.'); $('ls-out').hidden = false; $('ls-out').textContent = JSON.stringify(r, null, 2).slice(0, 4000);
+    }));
+    $('ls-forget').onclick = async () => { if (!await ask({ title: 'Disconnect LIVE Stats?', text: 'This app forgets its address and sign-in code. LIVE Stats itself keeps running.', ok: 'Disconnect' })) return; await local('/local/forget', { json: { what: 'livestats' } }); render(); };
   }
 
   // ---------- Tax & Compliance ----------
@@ -175,20 +569,23 @@
   const pillOf = st => ({ home: '<span class="pill live">Home state</span>', over: '<span class="pill bad">Over: register</span>', watch: '<span class="pill warn">Watch</span>', no_tax: '<span class="pill off">No sales tax</span>' }[st] || '<span class="pill off">Fine</span>');
 
   async function taxesView() {
-    document.title = '4Leaf Admin · Tax & Compliance';
+    document.title = '4Leaf Admin · Taxes';
     const [from, to] = txRange();
     const d = await store('/admin/tax/center' + txQuery());
     const progName = id => (d.program_list.find(x => x.id === id) || { name: id }).name;
     const label = TX.program === 'all' ? 'All programs' : progName(TX.program);
-    const periodOpts = [['year', 'Whole year'], ['q1', 'Q1 (Jan to Mar)'], ['q2', 'Q2 (Apr to Jun)'], ['q3', 'Q3 (Jul to Sep)'], ['q4', 'Q4 (Oct to Dec)'],
-      ['irs1', 'IRS period 1 (Jan 1 to Mar 31)'], ['irs2', 'IRS period 2 (Apr 1 to May 31)'], ['irs3', 'IRS period 3 (Jun 1 to Aug 31)'], ['irs4', 'IRS period 4 (Sep 1 to Dec 31)'],
-      ...MONTHS.map((n, i) => ['m' + (i + 1), n]), ['custom', 'Custom dates']];
-    const subs = [['overview', 'Overview'], ['ledger', 'Ledger'], ['quarters', 'Quarters'], ['states', 'States'], ['illinois', 'Illinois sales tax'], ['forms', 'Forms & records'], ['exports', 'Exports']];
-    main.innerHTML = '<h1 class="no-print">Tax &amp; Compliance</h1>' +
+    // Period: pick a kind (year, quarter, month, custom), then which one.
+    if (ARG && SUBS_OF[ARG]) { TX.sub = ARG; ARG = ''; }
+    const kind = TX.period === 'custom' ? 'custom' : TX.period[0] === 'q' ? 'q' : TX.period[0] === 'm' ? 'm' : 'year';
+    const kindOpts = [['year', 'Whole year'], ['q', 'A quarter'], ['m', 'A month'], ['custom', 'Custom dates']];
+    const whichOpts = kind === 'q' ? [1, 2, 3, 4].map(q => ['q' + q, 'Q' + q + ' (' + MONTHS[q * 3 - 3] + ' to ' + MONTHS[q * 3 - 1] + ')']) : kind === 'm' ? MONTHS.map((n, i) => ['m' + (i + 1), n]) : [];
+    const subs = [['overview', 'Overview'], ['ledger', 'Ledger & exports'], ['forms', 'Filing & sales tax']];
+    main.innerHTML = '<h1 class="no-print">Taxes</h1>' +
       '<div class="panel no-print filters"><div class="row">' +
       '<label class="field inline">Program<select id="tx-prog"><option value="all">All programs</option>' + d.program_list.map(p => '<option value="' + esc(p.id) + '"' + (p.id === TX.program ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
       '<label class="field inline">Year<select id="tx-year">' + d.years.slice().reverse().map(y => '<option' + (y === TX.year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>' +
-      '<label class="field inline">Period<select id="tx-period">' + periodOpts.map(([v, n]) => '<option value="' + v + '"' + (v === TX.period ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
+      '<label class="field inline">Show<select id="tx-kind">' + kindOpts.map(([v, n]) => '<option value="' + v + '"' + (v === kind ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
+      (whichOpts.length ? '<select id="tx-which">' + whichOpts.map(([v, n]) => '<option value="' + v + '"' + (v === TX.period ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select>' : '') +
       '<span id="tx-custom"' + (TX.period === 'custom' ? '' : ' hidden') + '><label class="field inline">From<input type="date" id="tx-from" value="' + esc(TX.from || from) + '"></label><label class="field inline">To<input type="date" id="tx-to" value="' + esc(TX.to || to) + '"></label><button class="btn sm" id="tx-apply">Show</button></span>' +
       '</div><div class="muted small">Showing <b>' + esc(label) + '</b>, ' + esc(date(from + 'T12:00:00Z')) + ' to ' + esc(date(to + 'T12:00:00Z')) + ' (' + esc(d.range.timezone.replace('_', ' ')) + ' time).</div></div>' +
       '<div class="subtabs no-print">' + subs.map(([id, n]) => '<button data-sub="' + id + '"' + (id === TX.sub ? ' class="on"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
@@ -196,13 +593,22 @@
     const reload = () => taxesView().catch(e => msg($('m'), e.message, true));
     $('tx-prog').onchange = () => { TX.program = $('tx-prog').value; reload(); };
     $('tx-year').onchange = () => { TX.year = +$('tx-year').value; TX.from = TX.to = ''; reload(); };
-    $('tx-period').onchange = () => { TX.period = $('tx-period').value; if (TX.period === 'custom') { $('tx-custom').hidden = false; return; } reload(); };
+    $('tx-kind').onchange = () => {
+      const k = $('tx-kind').value, mo = new Date().getMonth();
+      if (k === 'custom') { TX.period = 'custom'; $('tx-custom').hidden = false; return; }
+      TX.period = k === 'q' ? 'q' + (Math.floor(mo / 3) + 1) : k === 'm' ? 'm' + (mo + 1) : 'year'; reload();
+    };
+    if ($('tx-which')) $('tx-which').onchange = () => { TX.period = $('tx-which').value; reload(); };
     if ($('tx-apply')) $('tx-apply').onclick = () => { TX.from = $('tx-from').value; TX.to = $('tx-to').value; if (TX.from && TX.to) { TX.year = +TX.from.slice(0, 4); reload(); } };
     main.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { TX.sub = b.dataset.sub; reload(); });
     const body = $('tx-body'), m = $('m');
-    const subView = { overview: txOverview, ledger: txLedger, quarters: txQuarters, states: txStates, illinois: txIllinois, forms: txForms, exports: txExports }[TX.sub] || txOverview;
-    await subView(d, body, m, reload, { from, to, label, progName });
+    // Each sub-tab is a few sections stacked; each section draws into its own box.
+    for (const fn of SUBS_OF[TX.sub] || SUBS_OF.overview) {
+      const part = document.createElement('div'); body.appendChild(part);
+      await fn(d, part, m, reload, { from, to, label, progName });
+    }
   }
+  const SUBS_OF = { overview: [txOverview, txQuarters, txStates], ledger: [txLedger, txExports], forms: [txForms, txIllinois] };
 
   function txOverview(d, body, m, reload, ctx) {
     const t = d.totals, sc = d.schedule_c;
@@ -266,7 +672,7 @@
             '<tr><td><b>Total</b></td><td><b>' + cts(s * x.gross_amount) + '</b></td></tr><tr><td>Paid with</td><td>PayPal, transaction ' + esc(x.paypal_transaction_id) + '</td></tr></tbody></table>';
           document.body.classList.add('printing-receipt'); window.print(); document.body.classList.remove('printing-receipt');
         }
-        if (del && confirm('Delete this hand-entered ledger entry?')) { await store('/admin/tax/entry/delete', { json: { id: del.dataset.del } }); await load(); }
+        if (del && await ask({ title: 'Delete this ledger entry?', text: 'Only entries you added by hand can be deleted.', ok: 'Delete', danger: true })) { await store('/admin/tax/entry/delete', { json: { id: del.dataset.del } }); await load(); }
       } catch (err) { msg(m, err.message, true); }
     };
   }
@@ -331,7 +737,7 @@
       '<div id="sync-m" hidden></div><div class="row"><button class="btn sm" id="sync">Check with PayPal now (' + y + ')</button><button class="btn ghost sm" id="k-csv">Download the check (CSV)</button></div>' +
       '<p class="muted small">This also adds any payment the ledger missed, like Leafious payments from before this tab existed.</p></div>' +
       '<div class="panel"><h2>W-9 and 1099-NEC</h2><p class="muted small">You don\'t pay anyone through 4Leaf (no affiliates, creators or contractors), so there\'s nothing to file. If you start paying people, get a W-9 from each before paying, and file a 1099-NEC by January 31 for anyone paid over the yearly limit.</p></div>' +
-      '<div class="panel"><h2>Customer receipts</h2><p class="muted small">PayPal emails every buyer a receipt. To print or save one yourself, go to <b>Ledger</b> and click <b>Receipt</b> next to the payment.</p></div>' +
+      '<div class="panel"><h2>Customer receipts</h2><p class="muted small">PayPal emails every buyer a receipt. To print or save one yourself, go to <b>Ledger &amp; exports</b> and click <b>Receipt</b> next to the payment.</p></div>' +
       '<div class="panel"><h2>Filing checklist, ' + y + '</h2><div class="table-wrap"><table><thead><tr><th>Form</th><th>Period</th><th>Due</th><th>Status</th><th>Note</th><th></th></tr></thead><tbody>' +
       (filings.map(f => '<tr><td><b>' + esc(f.form) + '</b></td><td>' + esc(f.period) + '</td><td>' + esc(f.due_date || '') + '</td><td>' + (f.status === 'done' ? '<span class="ok">Done ' + esc(f.filed_at || '') + '</span>' : f.status === 'not_needed' ? 'Not needed' : 'To do') + '</td><td class="small">' + esc(f.note || '') + '</td><td>' +
         (f.status !== 'done' ? '<button class="link" data-f-done="' + esc(f.period) + '|' + esc(f.form) + '|' + esc(f.due_date || '') + '">Mark done</button> · ' : '') + '<button class="link" data-f-del="' + esc(f.period) + '|' + esc(f.form) + '">Remove</button></td></tr>').join('') || '<tr><td colspan="6" class="muted">Nothing yet. Add the usual deadlines below.</td></tr>') +
@@ -362,7 +768,7 @@
       ['months', 'Totals by month and program', ''], ['states', 'Totals by state', 'For sales tax and nexus records.'], ['illinois', 'Illinois sales by month', 'For your Illinois sales tax return (ST-1).']];
     body.innerHTML = '<div class="panel"><h2>Exports</h2><p class="muted small">Each file covers <b>' + esc(ctx.label) + '</b>, ' + esc(ctx.from) + ' to ' + esc(ctx.to) + '. Change the program or period at the top to get a different set. Files open in Excel or Google Sheets.</p>' +
       '<div class="table-wrap"><table><tbody>' + list.map(([k, n, h]) => '<tr><td><b>' + esc(n) + '</b><div class="muted small">' + esc(h) + '</div></td><td class="num"><button class="btn ghost sm" data-x="' + k + '">Download CSV</button></td></tr>').join('') +
-      '<tr><td><b>1099-K check</b><div class="muted small">Everything PayPal saw on your account in ' + d.range.year + ', marked in or not in the ledger. Run "Check with PayPal" on Forms &amp; records first.</div></td><td class="num"><button class="btn ghost sm" data-x="1099k">Download CSV</button></td></tr>' +
+      '<tr><td><b>1099-K check</b><div class="muted small">Everything PayPal saw on your account in ' + d.range.year + ', marked in or not in the ledger. Run "Check with PayPal" on Filing &amp; sales tax first.</div></td><td class="num"><button class="btn ghost sm" data-x="1099k">Download CSV</button></td></tr>' +
       '<tr><td><b>Schedule C summary (PDF)</b><div class="muted small">Opens the Overview and the print window. Choose "Save as PDF".</div></td><td class="num"><button class="btn sm" id="x-pdf">Save as PDF</button></td></tr></tbody></table></div></div>';
     body.querySelectorAll('[data-x]').forEach(b => busy(b, m, () => download('/admin/tax/export.csv' + txQuery({ kind: b.dataset.x }), b.dataset.x + '.csv')));
     $('x-pdf').onclick = async () => { TX.sub = 'overview'; await taxesView(); setTimeout(() => window.print(), 300); };
@@ -376,7 +782,9 @@
     if (p.id !== id) { current = p.id; drawTabs(); }
     // Show the page right away and fill each part as its answer arrives.
     const isLeaf = p.id === 'leafious';
-    main.innerHTML = head(p) + '<div id="m" hidden></div>' + (isLeaf ? '<div id="leafious"><p class="muted">Loading Leafious…</p></div>' : '') +
+    main.innerHTML = head(p) + '<div id="m" hidden></div>' +
+      '<div class="row" style="margin:-.3rem 0 1rem"><button class="btn ghost sm" data-go="free" data-arg="' + esc(p.id) + '">🎁 Give free access</button><button class="btn ghost sm" data-go="prices">🏷️ Prices</button><button class="btn ghost sm" data-go="customers">🔎 Find a customer</button></div>' +
+      (isLeaf ? '<div id="leafious"><p class="muted">Loading Leafious…</p></div>' : '') +
       '<div id="storeinfo"></div>' + (isLeaf ? '' : codesPanels(p)) + '<div id="fd"><div class="panel"><h2>Free downloads</h2><p class="muted">Loading…</p></div></div>';
     const jobs = [];
     if (isLeaf) jobs.push(leafiousPanel($('leafious')));
@@ -390,43 +798,25 @@
 
   function storeInfoPanel(p, sp) {
     return '<div class="panel"><h2>Store</h2><table class="kv"><tbody>' +
-      '<tr><td>On the website</td><td>' + (sp.live ? '<b class="ok">LIVE</b> (people can buy it)' : '<span class="warn">Coming soon</span> (switched off, nobody can buy it yet)') + '</td></tr>' +
-      '<tr><td>Price</td><td>$' + esc(sp.lifetime_price) + ' lifetime license + $' + esc(sp.updates_price) + '/year Updates &amp; Priority Support</td></tr></tbody></table>' +
-      '<p class="muted small">Switching it live and changing prices are website changes: ask Claude ("flip ' + esc(p.name) + ' live", "make it $…").</p></div>';
+      '<tr><td>On the website</td><td>' + (sp.live ? '<b class="ok">On sale</b> (people can buy it)' : '<span class="warn">Not on sale yet</span> (nobody can buy it yet)') + '</td></tr>' +
+      '<tr><td>Price</td><td>$' + esc(sp.lifetime_price) + ' lifetime license + $' + esc(sp.updates_price) + '/' + esc(String(sp.updates_interval || 'year').toLowerCase()) + ' Updates &amp; Priority Support · <a href="#" data-go="prices">change</a></td></tr></tbody></table></div>';
   }
 
   function codesPanels(p) {
-    return '<div class="panel"><h2>Give a code</h2><p class="muted small">Makes a working license key for ' + esc(p.name) + ' at no charge, even before it launches. Send the code to the person yourself. When ' + esc(p.name) + ' asks for a license key, they type it in. They can also sign in at 4leafsoftware.com/account with their email and the code. Free codes don\'t show up in the tax ledger.</p>' +
-      '<div class="grid-2"><label class="field">Their email<input id="f-email" type="email" placeholder="name@example.com"></label><label class="field">Their name (optional)<input id="f-name"></label>' +
-      '<label class="field">Updates<select id="f-updates"><option value="none">Current version only (no updates)</option><option value="1y">1 year of updates</option><option value="forever">Updates forever</option></select></label>' +
-      '<label class="field">Note to yourself (optional)<input id="f-note" placeholder="Why you gave it, e.g. beta tester"></label></div>' +
-      '<div id="f-m" hidden></div><button class="btn" id="give">Make code</button><h3>Codes given</h3><div class="table-wrap"><table><thead><tr><th>Code</th><th>Who</th><th>Updates until</th><th>PCs</th><th>Status</th><th></th></tr></thead><tbody id="free"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></div></div>' +
-      '<div class="panel"><h2>Upload a new version</h2><p class="muted small">Buyers can download a version if it was uploaded before they bought, or while their updates plan is active.</p>' +
+    return '<div class="panel"><h2>Upload a new version</h2><p class="muted small">Buyers can download a version if it was uploaded before they bought, or while their updates plan is active.</p>' +
       '<div class="grid-2"><label class="field">Version<input id="r-version" placeholder="1.5.2"></label><label class="field">Program file<input id="r-file" type="file" accept=".exe,.msi,.zip"></label></div>' +
-      '<div id="r-m" hidden></div><button class="btn" id="upload">Upload</button><h3>Versions</h3><div class="table-wrap"><table><thead><tr><th>Version</th><th>File</th><th>Uploaded</th></tr></thead><tbody id="releases"></tbody></table></div></div>';
+      '<div id="r-m" hidden></div><button class="btn" id="upload">Upload</button><h3>Versions</h3><div class="table-wrap"><table><thead><tr><th>Version</th><th>File</th><th>Uploaded</th></tr></thead><tbody id="releases"></tbody></table></div></div>' +
+      '<div class="panel"><h2>Free keys given for ' + esc(p.name) + '</h2><p class="muted small">Make new ones on <a href="#" data-go="free" data-arg="' + esc(p.id) + '">Free access</a>.</p><div class="table-wrap"><table><thead><tr><th>Key</th><th>Who</th><th>PCs</th><th>Status</th></tr></thead><tbody id="free"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody></table></div></div>';
   }
   async function wireCodes(p) {
     const fill = async () => {
       const [r, fl] = await Promise.all([releases(), freeCodes()]);
       if (current !== p.id) return;
       $('releases').innerHTML = r.releases.filter(x => x.product_id === p.id).map(x => '<tr><td class="mono">' + esc(x.version) + '</td><td>' + esc(x.file_name) + ' <span class="muted small">' + esc(size(x.size)) + '</span></td><td>' + esc(date(x.released_at)) + '</td></tr>').join('') || '<tr><td colspan="3" class="muted">None yet</td></tr>';
-      const until = x => new Date(x.updates_until).getUTCFullYear() > new Date().getUTCFullYear() + 50 ? 'Forever' : x.updates_until <= x.purchased_at ? 'No updates' : esc(date(x.updates_until));
       $('free').innerHTML = fl.licenses.filter(x => x.product_id === p.id).map(x => '<tr><td class="mono">' + esc(x.license_key) + '</td><td>' + esc(x.customer_name || '') + ' <span class="muted small">' + esc(x.customer_email) + '</span>' +
-        (x.note ? '<br><span class="muted small">' + esc(x.note) + '</span>' : '') + '</td><td>' + until(x) + '</td><td>' + esc(x.pcs) + '</td><td>' + esc(x.status) + '</td><td>' +
-        (x.status === 'active' ? '<button class="btn ghost sm" data-revoke="' + esc(x.license_key) + '">Turn off</button>' : '') + '</td></tr>').join('') || '<tr><td colspan="6" class="muted">None yet</td></tr>';
+        (x.note ? '<br><span class="muted small">' + esc(x.note) + '</span>' : '') + '</td><td>' + esc(x.pcs) + '</td><td>' + esc(x.status) + '</td></tr>').join('') || '<tr><td colspan="4" class="muted">None yet</td></tr>';
     };
     const refill = async () => { forget('releases', 'freecodes'); await fill(); };
-    busy($('give'), $('f-m'), async () => {
-      const r = await store('/admin/free-licenses', { json: { product_id: p.id, email: $('f-email').value, name: $('f-name').value, note: $('f-note').value, updates: $('f-updates').value } });
-      $('f-email').value = $('f-name').value = $('f-note').value = '';
-      await refill();
-      $('f-m').innerHTML = 'Free code for ' + esc(r.email) + ': <b class="mono">' + esc(r.license_key) + '</b>'; $('f-m').className = 'notice'; $('f-m').hidden = false;
-    });
-    $('free').onclick = async e => {
-      const k = e.target.dataset && e.target.dataset.revoke;
-      if (!k || !confirm('Turn off ' + k + '? ' + p.name + ' will stop accepting it.')) return;
-      try { await store('/admin/free-licenses/revoke', { json: { license_key: k } }); await refill(); } catch (err) { msg($('f-m'), err.message, true); }
-    };
     busy($('upload'), $('r-m'), async () => {
       const f = $('r-file').files[0], v = $('r-version').value.trim();
       if (!f || !v) throw new Error('Choose the program file and type its version number.');
@@ -441,109 +831,110 @@
     await fill();
   }
 
+  // ---------- Leafious key actions (shared by the Leafious tab, Find a customer and Free access) ----------
+  // Leafious runs on its own server, which holds its PayPal billing. This app can't cancel a
+  // Leafious subscription there, so it copies the subscription ID and opens PayPal for you.
+  const PP_SUBS = 'https://www.paypal.com/billing/subscriptions';
+  function leafActionSelect(s, i) {
+    const devs = (s.devices || []).map(d => '<option value="dev:' + esc(d) + '">Remove device ' + esc(String(d).slice(0, 8).toUpperCase()) + '</option>').join('');
+    return '<select data-lsub="' + esc(i) + '"><option value="">Choose…</option><option value="d7">Give 7 free days</option><option value="d30">Give 30 free days</option>' + devs +
+      (s.revoked ? '<option value="restore">Restore access</option>' : '<option value="revoke">Turn off access</option>') +
+      (s.subscriptionId ? '<option value="billing">Cancel PayPal billing…</option>' : '') + '<option value="delete">Delete key</option></select>';
+  }
+  function wireLeafActions(box, list, reload, out) {
+    box.querySelectorAll('[data-lsub]').forEach(sel => sel.onchange = async () => {
+      const idx = sel.dataset.lsub, s = list[+String(idx).replace(/^\D+-/, '')], v = sel.value; sel.value = '';
+      if (!v || !s) return;
+      const paid = s.subscriptionId && (s.status === 'active' || s.status === 'past_due');
+      const billingNote = 'PayPal billing (subscription <span class="mono">' + esc(s.subscriptionId || '') + '</span>) is separate.';
+      let action, data = { key: s.key }, done, openPP = false;
+      if (v === 'd7' || v === 'd30') { action = 'grantTime'; data.days = v === 'd7' ? 7 : 30; done = data.days + ' free days added.'; }
+      else if (v === 'revoke') {
+        const r = await ask({ title: 'Turn off access for ' + s.key + '?', text: 'Leafious locks for them within 5 minutes.' + (paid ? ' ' + billingNote : ''), check: paid ? 'Also open PayPal so I can cancel their billing (the subscription ID is copied for you)' : null, checked: true, ok: 'Turn off', danger: true });
+        if (!r) return; action = 'revoke'; done = 'Access turned off.'; openPP = r.checked;
+      }
+      else if (v === 'restore') { action = 'restore'; done = 'Access restored.'; }
+      else if (v === 'billing') {
+        if (!await ask({ title: 'Cancel PayPal billing for ' + s.key + '?', text: 'Leafious keeps its own billing, so this is done in PayPal. Clicking Continue copies the subscription ID (<span class="mono">' + esc(s.subscriptionId) + '</span>) and opens PayPal\'s subscriptions page. Paste the ID in the search box there and click Cancel.', ok: 'Continue' })) return;
+        await copy(s.subscriptionId); open(PP_SUBS); return msg(out, 'Subscription ID copied. Finish the cancel in PayPal.');
+      }
+      else if (v === 'delete') {
+        const r = await ask({ title: 'Delete key ' + s.key + ' forever?', text: 'It stops working on every device and can\'t be brought back.' + (paid ? ' ' + billingNote + ' <b>PayPal keeps charging them until it\'s cancelled there.</b>' : ''), type: 'delete', check: paid ? 'Also open PayPal so I can cancel their billing (the subscription ID is copied for you)' : null, checked: true, ok: 'Delete key', danger: true });
+        if (!r) return; action = 'deleteLicense'; done = 'Key deleted.'; openPP = r.checked;
+      }
+      else if (v.startsWith('dev:')) { action = 'removeDevice'; data.device = v.slice(4); done = 'Device removed. They can use the key on another device now.'; }
+      try {
+        await leaf(action, data);
+        if (openPP) { await copy(s.subscriptionId); open(PP_SUBS); done += ' Subscription ID copied: cancel it in the PayPal window that just opened.'; }
+        await reload(); msg(out, done);
+      } catch (err) { if (err instanceof Need) render(); else msg(out, err.message, true); }
+    });
+  }
+
   // ---------- Leafious owner controls (signed with the owner key by the app) ----------
   const MODES = { unlimited: 'Free for everyone (no paywall)', trial: 'Free trial, then subscribe', subscribe: 'Must subscribe' };
   const localInput = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
   async function leafiousPanel(box) {
-    let state = await leaf('getState'), cfg = {};
-    box.innerHTML = '<div class="panel"><h2>Right now</h2><table class="kv"><tbody id="l-status"></tbody></table></div>' +
-      '<div class="panel"><h2>1. PayPal keys</h2><p class="muted small">Paste the Client ID and Secret of your PayPal app (developer.paypal.com → Apps &amp; Credentials, top switch on <b>Live</b> for real money). Saving checks them with PayPal first and sets up payment alerts.</p>' +
-      '<div class="grid-2"><label class="field">Which<select id="p-env"><option value="live">Live (real money)</option><option value="sandbox">Sandbox (test money)</option></select></label><label class="field">Client ID<input id="p-id" autocomplete="off" spellcheck="false"></label></div>' +
-      '<label class="field">Secret<input id="p-secret" type="password" autocomplete="off"></label><div id="p-m" hidden></div><button class="btn" id="p-save">Save PayPal keys</button></div>' +
-      '<div class="panel"><h2>2. Prices</h2><p class="muted small">Change a price, click Save settings (below), then Send prices to PayPal. People who already pay keep their old price.</p><div id="plans"></div>' +
-      '<div id="y-m" hidden></div><div class="row"><button class="btn ghost sm" id="sync-live">Send prices to PayPal (Live)</button><button class="btn ghost sm" id="sync-sandbox">Send prices to PayPal (Sandbox)</button></div></div>' +
-      '<div class="panel"><h2>3. Settings</h2><div class="grid-2">' +
+    let state = await leafState(), cfg = {};
+    box.innerHTML = '<div class="panel"><h2>Right now</h2><table class="kv"><tbody id="l-status"></tbody></table><p class="muted small">PayPal keys and Live/Sandbox are on the <a href="#" data-go="payments">PayPal</a> page. Prices are on <a href="#" data-go="prices">Prices</a>.</p></div>' +
+      '<div class="panel"><h2>Settings</h2><div class="grid-2">' +
       '<label class="field">Who can use Leafious<select id="s-mode"><option value="unlimited">Free for everyone (no paywall)</option><option value="trial">Free trial, then subscribe</option><option value="subscribe">Must subscribe (no trial)</option></select></label>' +
       '<label class="field">Free trial length (days)<input id="s-days" type="number" min="1" max="60"></label>' +
-      '<label class="field">Payments<select id="s-env"><option value="live">Live (real money)</option><option value="sandbox">Sandbox (test money)</option></select></label>' +
-      '<label class="field">Beta testers get free (months)<input id="s-bmonths" type="number" min="0" max="24"></label></div>' +
-      '<label class="field">Beta cutoff: anyone who used Leafious before this time is a beta tester<input id="s-cutoff" type="datetime-local"></label>' +
+      '<label class="field">Beta testers get free (months)<input id="s-bmonths" type="number" min="0" max="24"></label>' +
+      '<label class="field">Beta cutoff: anyone who used Leafious before this time is a beta tester<input id="s-cutoff" type="datetime-local"></label></div>' +
       '<div style="margin-bottom:.6rem"><button class="btn ghost sm" id="s-now">Set cutoff to right now</button></div>' +
       '<label class="field">Subscribe screen title<input id="s-stitle"></label><label class="field">Subscribe screen message (optional)<input id="s-smsg"></label>' +
       '<label class="field">Banner shown to everyone in the app (optional)<input id="s-banner"></label><div id="s-m" hidden></div><button class="btn" id="s-save">Save settings</button>' +
       '<p class="muted small">Apps pick up saved settings the next time they check in.</p></div>' +
       '<div class="panel"><h2>Subscribers &amp; keys</h2><div id="u-m" hidden></div>' +
-      '<div class="row" style="margin-bottom:.6rem"><button class="btn ghost sm" id="subs-load">Refresh</button><button class="btn ghost sm" id="limit"></button></div>' +
-      '<div class="table-wrap"><table><thead><tr><th>Key</th><th>Who</th><th>Plan</th><th>Status</th><th>Active until</th><th>Devices</th><th></th></tr></thead><tbody id="subs"></tbody></table></div>' +
-      '<h3>Give someone free Leafious</h3><p class="muted small">Makes a license key to send them. They type it in Leafious under "Have a license key?". No PayPal needed.</p>' +
-      '<div class="grid-2"><label class="field">Who is it for? (just for you)<input id="fk-who" placeholder="e.g. Mike from Discord"></label>' +
-      '<label class="field">How long<select id="fk-days"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">3 months</option><option value="365">1 year</option><option value="36500">Forever</option></select></label></div>' +
-      '<div id="fk-m" hidden></div><button class="btn" id="fk-go">Make key</button></div>' +
+      '<div class="row" style="margin-bottom:.6rem"><button class="btn ghost sm" id="subs-load">Refresh</button><button class="btn ghost sm" id="limit"></button><button class="btn ghost sm" data-go="free" data-arg="leafious">🎁 Give someone free Leafious</button></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Key</th><th>Who</th><th>Plan</th><th>Status</th><th>Active until</th><th>Devices</th><th></th></tr></thead><tbody id="subs"></tbody></table></div></div>' +
       '<div class="panel"><h2>Devices</h2><p class="muted small">Every PC and phone that has opened Leafious.</p><div id="d-m" hidden></div><div class="row" style="margin-bottom:.6rem"><button class="btn ghost sm" id="dev-load">Refresh</button><span class="muted small" id="dev-sum"></span></div>' +
       '<div class="table-wrap"><table><thead><tr><th>Device</th><th>Type</th><th>Version</th><th>First seen</th><th>Last seen</th><th></th><th></th></tr></thead><tbody id="devs"></tbody></table></div></div>';
 
     function draw() {
-      try { const e = JSON.parse(state.config); cfg = JSON.parse(new TextDecoder().decode(b64d(e.payload))); } catch { cfg = {}; }
-      const pl = state.paypal || {}, beta = cfg.beta || {};
-      const ppLine = w => { const p = pl[w] || {}; if (!p.clientId) return '<span class="bad">no keys</span>';
-        const n = Object.keys(p.planmap || {}).filter(k => !k.includes('@')).length;
-        return '<span class="ok">keys saved</span> · alerts ' + (p.webhookId ? '<span class="ok">on</span>' : '<span class="bad">off</span>') + ' · prices sent: ' + (n ? '<span class="ok">' + n + '</span>' : '<span class="bad">none</span>'); };
+      cfg = leafCfg(state);
+      const pl = state.paypal || {}, beta = cfg.beta || {}, pp = pl[cfg.env === 'live' ? 'live' : 'sandbox'] || {};
       $('l-status').innerHTML = [
         ['Who can use it', esc(MODES[cfg.mode] || cfg.mode || 'not set') + (cfg.mode === 'trial' && cfg.trial ? ' (' + esc(cfg.trial.days) + ' days)' : '')],
-        ['Payments', cfg.env === 'live' ? '<span class="ok">Live (real money)</span>' : 'Sandbox (test money)'],
-        ['PayPal Live', ppLine('live')], ['PayPal Sandbox', ppLine('sandbox')],
+        ['Payments', (cfg.env === 'live' ? '<span class="ok">Live (real money)</span>' : 'Sandbox (test money)') + ' · PayPal ' + (pp.clientId ? '<span class="ok">ready</span>' : '<span class="bad">no keys</span>')],
         ['Prices', (cfg.plans || []).map(p => esc(p.name) + ' $' + esc(p.price) + '/' + esc(p.interval)).join(' · ') || 'none'],
         ['Beta testers', beta.cutoff ? esc(beta.months) + ' months free for anyone who used it before ' + esc(nice(beta.cutoff)) : '<span class="bad">off (no cutoff set)</span>'],
         ['Devices that have used Leafious', esc(state.betaDevices)], ['Settings saved', esc(nice(cfg.issued))]
       ].map(([a, b]) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>').join('');
-      $('plans').innerHTML = (cfg.plans || []).map((p, i) =>
-        '<div class="grid-3"><label class="field">Name<input data-i="' + i + '" data-f="name" value="' + esc(p.name) + '"></label>' +
-        '<label class="field">Price (' + esc(p.currency || 'USD') + ')<input data-i="' + i + '" data-f="price" value="' + esc(p.price) + '"></label>' +
-        '<label class="field">Every<select data-i="' + i + '" data-f="interval"><option value="month"' + (p.interval === 'month' ? ' selected' : '') + '>month</option><option value="year"' + (p.interval === 'year' ? ' selected' : '') + '>year</option></select></label></div>').join('');
       $('s-mode').value = cfg.mode || 'unlimited';
       $('s-days').value = (cfg.trial && cfg.trial.days) || 3;
-      $('s-env').value = cfg.env === 'live' ? 'live' : 'sandbox';
       $('s-bmonths').value = beta.months != null ? beta.months : 3;
       $('s-cutoff').value = localInput(beta.cutoff);
       $('s-stitle').value = (cfg.subscribe && cfg.subscribe.title) || '';
       $('s-smsg').value = (cfg.subscribe && cfg.subscribe.message) || '';
       $('s-banner').value = cfg.banner || '';
     }
-    const refresh = async () => { state = await leaf('getState'); draw(); };
+    const refresh = async () => { forget('leafstate'); state = await leafState(); draw(); };
     draw();
 
     $('s-now').onclick = () => { $('s-cutoff').value = localInput(new Date().toISOString()); };
-    busy($('p-save'), $('p-m'), async () => {
-      const env = $('p-env').value, clientId = $('p-id').value.trim(), secret = $('p-secret').value.trim();
-      if (!clientId || !secret) throw new Error('Paste both the Client ID and the Secret.');
-      await leaf('setPaypal', { env, clientId, secret });
-      $('p-id').value = ''; $('p-secret').value = '';
-      await refresh(); msg($('p-m'), 'PayPal ' + env + ' keys saved and checked with PayPal. Next: Send prices to PayPal (' + env + ').');
-    });
-    for (const env of ['live', 'sandbox']) busy($('sync-' + env), $('y-m'), async () => {
-      const r = await leaf('syncPlans', { env, plans: cfg.plans || [] });
-      await refresh(); msg($('y-m'), 'Prices sent to PayPal (' + env + '): ' + Object.keys(r.planmap || {}).filter(k => !k.includes('@')).length + ' plans ready.');
-    });
-    function plansFromForm() {
-      const plans = JSON.parse(JSON.stringify(cfg.plans || []));
-      document.querySelectorAll('#plans [data-i]').forEach(el => { plans[+el.dataset.i][el.dataset.f] = el.value.trim(); });
-      for (const p of plans) if (!/^\d+(\.\d{1,2})?$/.test(p.price) || Number(p.price) <= 0) throw new Error('Check the prices: use numbers like 9.99');
-      return plans.map(p => ({ ...p, price: Number(p.price).toFixed(2) }));
-    }
     busy($('s-save'), $('s-m'), async () => {
-      const mode = $('s-mode').value, env = $('s-env').value;
+      const mode = $('s-mode').value, env = cfg.env === 'live' ? 'live' : 'sandbox';
       const days = Math.max(1, Math.round(Number($('s-days').value) || 3));
       const months = Math.max(0, Math.round(Number($('s-bmonths').value) || 0));
       const cutoff = $('s-cutoff').value ? new Date($('s-cutoff').value).toISOString() : null;
-      const plans = plansFromForm();
-      const priceChanged = JSON.stringify(plans) !== JSON.stringify(cfg.plans);
       if (mode !== 'unlimited') {
         const pp = (state.paypal || {})[env] || {};
-        const ready = pp.clientId && plans.every(p => { const m = (pp.planmap || {})[p.id]; return m && m.paypalPlanId && m.price === p.price && m.interval === p.interval; });
-        if (!pp.clientId) throw new Error('Save the PayPal ' + env + ' keys first (step 1), or people won\'t be able to pay.');
-        if (!ready && !priceChanged) throw new Error('Send prices to PayPal (' + env + ') first (step 2), or people won\'t be able to pay.');
+        if (!pp.clientId) throw new Error('Save the PayPal ' + env + ' keys first (PayPal page), or people won\'t be able to pay.');
+        const ready = (cfg.plans || []).every(p => { const m = (pp.planmap || {})[p.id]; return m && m.paypalPlanId && m.price === p.price && m.interval === p.interval; });
+        if (!ready) { msg($('s-m'), 'Sending prices to PayPal (' + env + ')…'); await leaf('syncPlans', { env, plans: cfg.plans || [] }); }
       }
       if (months > 0 && !cutoff) throw new Error('Set the beta cutoff (the "right now" button), or beta testers won\'t get their free months.');
-      const now = new Date();
-      const next = { ...cfg, v: cfg.v || 1, seq: Math.max(now.getTime(), (cfg.seq || 0) + 1), issued: now.toISOString(), mode, env, plans,
+      if (mode !== cfg.mode && mode !== 'unlimited' && !await ask({ title: 'Turn on the paywall?', text: 'From the next check-in, Leafious asks people to ' + (mode === 'trial' ? 'subscribe after a ' + days + '-day free trial' : 'subscribe before using it') + ' (' + (env === 'live' ? 'real money' : 'test money') + ').', ok: 'Turn it on' })) return;
+      await publishLeafious({ ...cfg, mode, env,
         trial: { ...(cfg.trial || {}), kind: (cfg.trial && cfg.trial.kind) || 'days', days },
         beta: { ...(cfg.beta || {}), months, cutoff },
         subscribe: { ...(cfg.subscribe || {}), title: $('s-stitle').value.trim(), message: $('s-smsg').value.trim() },
-        banner: $('s-banner').value.trim() };
-      await local('/local/leafious/publish', { body: JSON.stringify(next), headers: { 'Content-Type': 'application/json' } });
+        banner: $('s-banner').value.trim() });
       await refresh();
-      msg($('s-m'), 'Settings saved. Apps pick them up the next time they check in.' + (priceChanged ? ' Prices changed: now click Send prices to PayPal.' : ''));
+      msg($('s-m'), 'Settings saved. Apps pick them up the next time they check in.');
     });
     let subs = [];
     const TYPES = { windows: 'Windows', android: 'Android', ios: 'iPhone', unknown: 'Not reported yet' };
@@ -553,42 +944,20 @@
       $('subs').innerHTML = subs.map((s, i) => {
         const who = [s.name, s.email, s.note].filter(x => x && String(x).trim()).join(' · ');
         const st = s.revoked ? '<span class="bad">turned off</span>' : esc(s.status || '');
-        const devs = (s.devices || []).map(d => '<option value="dev:' + esc(d) + '">Remove device ' + esc(String(d).slice(0, 8).toUpperCase()) + '</option>').join('');
-        return '<tr><td class="mono">' + esc(s.key) + (s.env === 'sandbox' && s.subscriptionId ? ' <span class="pill">TEST</span>' : '') + '</td><td>' + esc(who || 'No name') + '</td><td>' + esc(s.plan || '') + '</td><td>' + st + '</td><td>' +
-          esc(nice(s.activeUntil)) + '</td><td>' + esc((s.devices || []).length) + '</td><td><select data-sub="' + i + '"><option value="">Do…</option><option value="d7">Give 7 free days</option><option value="d30">Give 30 free days</option>' + devs +
-          (s.revoked ? '<option value="restore">Restore access</option>' : '<option value="revoke">Turn off access</option>') + '<option value="delete">Delete key</option></select></td></tr>';
+        return '<tr><td class="mono">' + esc(s.key) + (s.env === 'sandbox' && s.subscriptionId ? ' <span class="pill">TEST</span>' : '') + '</td><td>' + esc(who || 'No name') + '</td><td>' + esc(s.plan || (s.subscriptionId ? '' : 'Free key')) + '</td><td>' + st + '</td><td>' +
+          esc(nice(s.activeUntil)) + '</td><td>' + esc((s.devices || []).length) + '</td><td>' + leafActionSelect(s, 'l-' + i) + '</td></tr>';
       }).join('') || '<tr><td colspan="7" class="muted">No subscribers yet.</td></tr>';
+      wireLeafActions($('subs'), subs, loadSubs, $('u-m'));
     }
-    const loadSubs = async () => { subs = (await leaf('listSubscribers')).subscribers || []; drawSubs(); };
+    const loadSubs = async () => { forget('leafsubs'); subs = (await leafSubs()).subscribers || []; drawSubs(); };
     busy($('subs-load'), $('u-m'), loadSubs);
-    $('subs').onchange = async e => {
-      const sel = e.target; if (!sel.dataset || sel.dataset.sub == null) return;
-      const s = subs[+sel.dataset.sub], v = sel.value; sel.value = '';
-      if (!v) return;
-      const paid = s.subscriptionId && (s.status === 'active' || s.status === 'past_due');
-      let action, data = { key: s.key }, done;
-      if (v === 'd7' || v === 'd30') { action = 'grantTime'; data.days = v === 'd7' ? 7 : 30; done = data.days + ' free days added.'; }
-      else if (v === 'revoke') { if (!confirm('Turn off access for ' + s.key + '? Leafious locks for them within 5 minutes. PayPal billing is NOT cancelled: do that in PayPal if needed.')) return; action = 'revoke'; done = 'Access turned off.'; }
-      else if (v === 'restore') { action = 'restore'; done = 'Access restored.'; }
-      else if (v === 'delete') { if (!confirm('Delete key ' + s.key + ' forever? It stops working on every device.' + (paid ? '\n\nThis is a paid subscription: PayPal will KEEP charging them. Cancel it in PayPal first.' : ''))) return; action = 'deleteLicense'; done = 'Key deleted.'; }
-      else if (v.startsWith('dev:')) { action = 'removeDevice'; data.device = v.slice(4); done = 'Device removed. They can use the key on another device now.'; }
-      try { await leaf(action, data); await loadSubs(); msg($('u-m'), done); } catch (err) { msg($('u-m'), err.message, true); }
-    };
     $('limit').onclick = async () => {
       const cur = (state.settings && state.settings.deviceLimit) || 3;
-      const v = prompt('How many PCs/phones can one subscription or key unlock?', cur);
+      const v = await askText('Device limit', 'How many PCs and phones can one subscription or key unlock?', cur);
       if (v == null) return;
       const n = parseInt(v, 10); if (!(n > 0)) return msg($('u-m'), 'Type a number like 3.', true);
       try { await leaf('setDeviceLimit', { limit: n }); await refresh(); drawSubs(); msg($('u-m'), 'Device limit saved.'); } catch (err) { msg($('u-m'), err.message, true); }
     };
-    busy($('fk-go'), $('fk-m'), async () => {
-      const r = await leaf('createFreeLicense', { days: +$('fk-days').value, note: $('fk-who').value.trim() });
-      const key = r.lic && r.lic.key;
-      $('fk-who').value = '';
-      try { await navigator.clipboard.writeText(key); } catch {}
-      await loadSubs();
-      $('fk-m').innerHTML = 'Key ready (copied): <b class="mono">' + esc(key) + '</b>. Send it to them.'; $('fk-m').className = 'notice'; $('fk-m').hidden = false;
-    });
     let devs = [];
     function drawDevs() {
       const now = Date.now(), within = (d, ms) => d.last && now - new Date(d.last).getTime() < ms;
@@ -598,18 +967,18 @@
         esc(date(d.first)) + '</td><td>' + esc(nice(d.last)) + '</td><td>' + (d.beta ? '<span class="pill off">Beta</span> ' : '') + (d.key ? '<span class="pill">' + (String(d.key).startsWith('LF-') ? 'Has key' : 'Licensed') + '</span>' : '') +
         '</td><td><button class="btn ghost sm" data-note="' + esc(d.device) + '">Label</button></td></tr>').join('') || '<tr><td colspan="7" class="muted">None yet.</td></tr>';
     }
-    const loadDevs = async () => { devs = (await leaf('listDevices')).devices || []; drawDevs(); };
+    const loadDevs = async () => { forget('leafdevs'); devs = (await leafDevs()).devices || []; drawDevs(); };
     busy($('dev-load'), $('d-m'), loadDevs);
     $('devs').onclick = async e => {
       const id = e.target.dataset && e.target.dataset.note; if (!id) return;
       const d = devs.find(x => x.device === id);
-      const note = prompt('Label for device ' + id.slice(0, 8).toUpperCase() + ' (e.g. a tester\'s name):', (d && d.note) || '');
+      const note = await askText('Label device ' + id.slice(0, 8).toUpperCase(), 'Label (e.g. a tester\'s name)', (d && d.note) || '');
       if (note == null) return;
       try { await leaf('setDeviceNote', { device: id, note: note.trim() }); await loadDevs(); msg($('d-m'), 'Label saved.'); } catch (err) { msg($('d-m'), err.message, true); }
     };
     drawSubs();
-    loadSubs().catch(e => msg($('u-m'), e.message, true));
-    loadDevs().catch(e => msg($('d-m'), e.message, true));
+    leafSubs().then(r => { subs = r.subscribers || []; drawSubs(); }).catch(e => msg($('u-m'), e.message, true));
+    leafDevs().then(r => { devs = r.devices || []; drawDevs(); }).catch(e => msg($('d-m'), e.message, true));
   }
 
   // ---------- Ringside (master editor; agency admins keep using 4leafsoftware.com/ringside/admin with their codes) ----------
@@ -665,7 +1034,7 @@
       $('watcher').innerHTML = '<p>' + (on ? 'Running: <b>' + esc(w.holder) + '</b> until ' + esc(when(w.expires_at)) : 'Idle') + ' · last dispatch ' + esc(when(w && w.dispatched_at)) + '</p>' +
         '<button class="btn ghost sm" data-rs="release">Release lease</button> <span class="muted small">Use only if a watcher crashed and a new one won\'t start.</span>';
     }
-    const reload = async () => { [ov, cd] = await Promise.all([rs('overview', { match_status: filter }), rs('list_codes')]).then(x => x); draw(); };
+    const reload = async () => { forget('rsov'); [ov, cd] = await Promise.all([rs('overview', { match_status: filter }), rs('list_codes')]).then(x => x); draw(); };
     draw();
     $('rs-reload').onclick = () => reload().catch(e => say(e.message, true));
     $('mf').onchange = () => { filter = $('mf').value; reload().catch(e => say(e.message, true)); };
@@ -679,13 +1048,13 @@
     });
     const tool = (btn, action, build, sure) => busy($(btn), $('m'), async () => {
       const h = $('t-handle').value.trim(); if (!h) throw new Error('Type the @handle first.');
-      if (sure && !confirm(sure.replace('@', '@' + h.replace(/^@/, '')))) return;
+      if (sure && !await ask({ title: sure.replace('@', '@' + h.replace(/^@/, '')), text: 'This can\'t be undone.', type: h.replace(/^@/, ''), ok: 'Delete', danger: true })) return;
       const r = await rs(action, Object.assign({ handle: h }, build()));
       say(r.message || 'Done.'); await reload();
     });
     tool('t-pinbtn', 'reset_pin', () => ({ new_pin: $('t-pin').value.trim() }));
     tool('t-leaguebtn', 'set_league', () => ({ league: $('t-league').value }));
-    tool('t-del', 'delete_profile', () => ({}), 'Delete @ and their matches? This can\'t be undone.');
+    tool('t-del', 'delete_profile', () => ({}), 'Delete @ and their matches?');
     main.onsubmit = async e => {
       const f = e.target; if (!f.dataset.match) return; e.preventDefault();
       const v = n => f.elements[n].value;
@@ -701,14 +1070,14 @@
       try {
         switch (b.dataset.rs) {
           case 'approve': { const r = await rs('approve_agency', { id, note: note() }); say(r.message + ' Join code: ' + r.join_code); break; }
-          case 'reject': if (!confirm('Reject / revoke this agency? Its members are removed from it.')) return; await rs('reject_agency', { id, note: note() }); say('Done.'); break;
+          case 'reject': if (!await ask({ title: 'Reject or revoke this agency?', text: 'Its members are removed from it.', ok: 'Reject', danger: true })) return; await rs('reject_agency', { id, note: note() }); say('Done.'); break;
           case 'regen': await rs('regenerate_agency_code', { id }); say('New join code made.'); break;
-          case 'set-lead': { const h = prompt('New lead @handle (must have a Ringside profile):'); if (!h) return; await rs('set_agency_lead', { id, handle: h }); say('Lead updated.'); break; }
+          case 'set-lead': { const h = await askText('Change the agency lead', 'New lead @handle (must have a Ringside profile)', ''); if (!h || !h.trim()) return; await rs('set_agency_lead', { id, handle: h }); say('Lead updated.'); break; }
           case 'clear-noshow': await rs('clear_no_show', { match_id: id }); say('No-show flags cleared.'); break;
-          case 'delete-match': if (!confirm('Delete this match? This can\'t be undone.')) return; await rs('delete_match', { match_id: id }); say('Match deleted.'); break;
+          case 'delete-match': if (!await ask({ title: 'Delete this match?', text: 'This can\'t be undone.', type: 'delete', ok: 'Delete match', danger: true })) return; await rs('delete_match', { match_id: id }); say('Match deleted.'); break;
           case 'release': await rs('release_watcher'); say('Lease released.'); break;
           case 'code-toggle': await rs('set_code_active', { id, active: b.dataset.on === '1' }); say(b.dataset.on === '1' ? 'Code turned on.' : 'Code turned off. That person is signed out.'); break;
-          case 'code-delete': if (!confirm('Remove this code? Whoever uses it is signed out for good.')) return; await rs('delete_code', { id }); say('Code removed.'); break;
+          case 'code-delete': if (!await ask({ title: 'Remove this code?', text: 'Whoever uses it is signed out for good.', ok: 'Remove', danger: true })) return; await rs('delete_code', { id }); say('Code removed.'); break;
           default: return;
         }
         await reload();
@@ -716,11 +1085,17 @@
     };
   }
 
-  const VIEWS = { store: storeView, taxes: taxesView, ringside: ringsideView };
+  const VIEWS = { home: homeView, customers: customersView, payments: paymentsView, prices: pricesView, free: freeView, activity: activityView, livestats: livestatsView, taxes: taxesView, ringside: ringsideView };
 
   $('refresh').onclick = () => { for (const k of Object.keys(CACHE)) delete CACHE[k]; STATUS = null; render(); };
+  // Coming back to the window after a while: reload the page's data so it isn't stale.
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && Date.now() - hiddenAt > 10 * 60e3 && !document.querySelector('.modal-back') && !main.querySelector('input:focus,textarea:focus')) $('refresh').click();
+  });
   $('lock').onclick = async () => {
-    if (!confirm('Forget the saved owner password and Leafious key on this PC? You\'ll be asked for them again next time.')) return;
+    if (!await ask({ title: 'Forget saved sign-ins?', text: 'This PC forgets the owner password, the Leafious key and the LIVE Stats sign-in code. You\'ll be asked for them again next time.', ok: 'Forget them' })) return;
     await local('/local/forget', { json: { what: 'all' } }); render();
   };
   setInterval(() => local('/local/ping').catch(() => {}), 20000);

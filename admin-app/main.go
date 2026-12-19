@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	appVersion = "1.2.0"
+	appVersion = "1.3.0"
 	userAgent  = "4LeafAdmin/" + appVersion
 )
 
@@ -63,6 +63,9 @@ var (
 type Settings struct {
 	StorePassword string `json:"storePassword,omitempty"`
 	OwnerKey      string `json:"ownerKey,omitempty"`
+	// LIVE Stats (1.3.0): its web address and its ADMIN_TOKEN (DPAPI-encrypted).
+	LiveStatsURL   string `json:"liveStatsUrl,omitempty"`
+	LiveStatsToken string `json:"liveStatsToken,omitempty"`
 }
 
 func settingsPath() string {
@@ -245,6 +248,24 @@ func handleStoreProxy(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		defer res.Body.Close()
+		if r.Method != "GET" {
+			out, _ := io.ReadAll(res.Body)
+			detail := body
+			if r.Method == "PUT" { // a file upload: log its name and version, not the file
+				q := r.URL.Query()
+				detail, _ = json.Marshal(map[string]string{"product": q.Get("product"), "version": q.Get("version"), "file": q.Get("filename")})
+			}
+			logActivity("Store", strings.TrimPrefix(path, "/admin/"), detail, res.StatusCode, out)
+			for _, h := range []string{"Content-Type", "Content-Disposition"} {
+				if v := res.Header.Get(h); v != "" {
+					w.Header().Set(h, v)
+				}
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(res.StatusCode)
+			w.Write(out)
+			return
+		}
 		for _, h := range []string{"Content-Type", "Content-Disposition"} {
 			if v := res.Header.Get(h); v != "" {
 				w.Header().Set(h, v)
@@ -436,6 +457,10 @@ func handleLeafiousCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, body, err := leafiousCall(k, in.Action, in.Data)
+	if !readOnly(in.Action) {
+		raw, _ := json.Marshal(map[string]json.RawMessage{"data": in.Data})
+		logActivity("Leafious", in.Action, raw, st, body)
+	}
 	if err != nil {
 		fail(w, 502, netErr(err))
 		return
@@ -471,6 +496,7 @@ func handleLeafiousPublish(w http.ResponseWriter, r *http.Request) {
 	})
 	data, _ := json.Marshal(map[string]string{"envelope": string(env)})
 	st, body, err := leafiousCall(k, "publishConfig", data)
+	logActivity("Leafious", "save settings", summaryOfConfig(payload), st, body)
 	if err != nil {
 		fail(w, 502, netErr(err))
 		return
@@ -512,6 +538,11 @@ func handleRingsideCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, out, err := ringsideCall(string(pw), body)
+	var act struct{ Action string }
+	json.Unmarshal(body, &act)
+	if !readOnly(act.Action) {
+		logActivity("Ringside", act.Action, body, st, out)
+	}
 	if err != nil {
 		fail(w, 502, netErr(err))
 		return
@@ -534,7 +565,7 @@ func handleRingsideCall(w http.ResponseWriter, r *http.Request) {
 func handleState(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	defer mu.Unlock()
-	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "version": appVersion})
+	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "livestats": settings.LiveStatsURL != "", "livestatsUrl": settings.LiveStatsURL, "version": appVersion})
 }
 func handleForget(w http.ResponseWriter, r *http.Request) {
 	var in struct{ What string }
@@ -545,6 +576,9 @@ func handleForget(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.What == "leafious" || in.What == "all" {
 		settings.OwnerKey, ownerKey = "", nil
+	}
+	if in.What == "livestats" || in.What == "all" {
+		settings.LiveStatsURL, settings.LiveStatsToken = "", ""
 	}
 	saveSettings()
 	mu.Unlock()
@@ -625,6 +659,10 @@ func main() {
 	api("/local/leafious/call", "POST", handleLeafiousCall)
 	api("/local/leafious/publish", "POST", handleLeafiousPublish)
 	api("/local/ringside/call", "POST", handleRingsideCall)
+	api("/local/activity", "GET", handleActivity)
+	api("/local/safety", "GET", handleSafety)
+	api("/local/livestats/setup", "POST", handleLiveStatsSetup)
+	api("/local/livestats/call", "POST", handleLiveStatsCall)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// The window opens /?s=<secret> once; a cookie lets it reload after that.
 		if s := r.URL.Query().Get("s"); s != "" {
@@ -701,3 +739,23 @@ func openWindow(addr string) <-chan struct{} {
 }
 
 var errNoDPAPI = errors.New("not on Windows")
+
+// summaryOfConfig describes saved Leafious settings for the activity log (no secrets in them).
+func summaryOfConfig(payload []byte) []byte {
+	var c struct {
+		Mode  string `json:"mode"`
+		Env   string `json:"env"`
+		Plans []struct {
+			Name     string `json:"name"`
+			Price    string `json:"price"`
+			Interval string `json:"interval"`
+		} `json:"plans"`
+	}
+	json.Unmarshal(payload, &c)
+	prices := []string{}
+	for _, p := range c.Plans {
+		prices = append(prices, p.Name+" $"+p.Price+"/"+p.Interval)
+	}
+	b, _ := json.Marshal(map[string]string{"mode": c.Mode, "payments": c.Env, "prices": strings.Join(prices, "; ")})
+	return b
+}
