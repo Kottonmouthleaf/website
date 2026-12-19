@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	appVersion = "1.3.0"
+	appVersion = "1.3.1"
 	userAgent  = "4LeafAdmin/" + appVersion
 )
 
@@ -627,6 +627,8 @@ func main() {
 		site = v
 	}
 	loadSettings()
+	cleanupOldExe()
+	go checkUpdate(false)
 	b := make([]byte, 24)
 	rand.Read(b)
 	secret = hex.EncodeToString(b)
@@ -660,6 +662,8 @@ func main() {
 	api("/local/leafious/publish", "POST", handleLeafiousPublish)
 	api("/local/ringside/call", "POST", handleRingsideCall)
 	api("/local/activity", "GET", handleActivity)
+	api("/local/update/check", "GET", handleUpdateCheck)
+	api("/local/update/install", "POST", handleUpdateInstall)
 	api("/local/safety", "GET", handleSafety)
 	api("/local/livestats/setup", "POST", handleLiveStatsSetup)
 	api("/local/livestats/call", "POST", handleLiveStatsCall)

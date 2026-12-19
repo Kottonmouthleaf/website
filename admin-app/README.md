@@ -45,4 +45,11 @@ How it runs: the exe serves the `ui/` page on 127.0.0.1 only and opens it in its
 Edge app window. It talks to `https://4leafsoftware.com/api/admin/*` (store) and
 `/api/leafious/admin` (Leafious), the same server routes the old web pages used.
 
+Updates (1.3.1+): private, through the store. Nothing is published publicly. To ship a new version:
+raise `appVersion` in main.go, run `./build.sh`, then in the app click "Publish an update" (bottom of
+the sidebar) and pick the new exe. It is uploaded to the store's R2 file storage as product
+`admin-app` (needs R2 set up). The app asks `/api/admin/app-update` with the owner sign-in at start
+and every 3 hours, shows "Update now" in the sidebar, downloads from `/api/admin/app-update/download`,
+checks the SHA-256, swaps the file and restarts. Both routes need the owner admin token.
+
 Build: `./build.sh` (Go 1.22+, no other dependencies). Test the key reader: `go run . --selftest`.
