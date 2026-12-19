@@ -93,6 +93,16 @@ window.PRODUCTS = [
     video: { src: 'assets/videos/ringside-intro.mp4', poster: 'assets/videos/ringside-intro.jpg', length: '0:46', tall: true }
   },
   {
+    id: 'statdrop',
+    name: 'Statdrop',
+    icon: '📊',
+    category: 'Creator tools',
+    status: 'soon',
+    platforms: ['Android', 'iOS'],
+    summary: 'TikTok LIVE stats for creators and agencies. Add a creator\'s @handle and every LIVE is recorded automatically, with no creator logins. See what grows your LIVEs and get a report on the 15th and last day of every month.',
+    video: { src: 'assets/videos/statdrop-intro.mp4', poster: 'assets/videos/statdrop-intro.jpg', length: '1:11', tall: true }
+  },
+  {
     id: 'chip',
     name: 'Chip',
     icon: '🎛️',
