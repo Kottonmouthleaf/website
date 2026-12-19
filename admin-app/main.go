@@ -626,9 +626,6 @@ func main() {
 	if v := os.Getenv("FOURLEAF_ADMIN_SITE"); v != "" { // for testing only
 		site = v
 	}
-	if v := os.Getenv("FOURLEAF_ADMIN_RELEASES"); v != "" { // for testing only
-		releasesURL, testDownloads = v, true
-	}
 	loadSettings()
 	cleanupOldExe()
 	go checkUpdate(false)

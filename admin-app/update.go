@@ -1,9 +1,10 @@
 package main
 
-// Automatic updates (1.3.1). New versions are published as GitHub releases on the website
-// repo, tagged "admin-v<version>", with "4Leaf Admin.exe" attached (see release.sh). The
-// app checks at start and every few hours, and installs with one click: it downloads the
-// new exe next to itself, checks its SHA-256, swaps the files and restarts.
+// Automatic updates (1.3.1). New versions are uploaded privately to the 4Leaf store from
+// this app ("Publish an update" in the sidebar, product 'admin-app'). The app asks the store
+// for them with the owner sign-in, at start and every few hours, and installs with one click:
+// it downloads the new exe next to itself, checks its SHA-256, swaps the files and restarts.
+// Nothing is public: without the owner password there's nothing to see or download.
 
 import (
 	"crypto/sha256"
@@ -13,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,15 +25,11 @@ import (
 	"time"
 )
 
-var releasesURL = "https://api.github.com/repos/Kottonmouthleaf/website/releases?per_page=30"
-var testDownloads = false // FOURLEAF_ADMIN_RELEASES (testing) also allows non-GitHub download links
-
-const assetName = "4Leaf Admin.exe"
+const appProduct = "admin-app"
 
 type release struct {
 	Version string `json:"version"`
 	Notes   string `json:"notes"`
-	URL     string `json:"-"`
 	SHA256  string `json:"-"`
 	Size    int64  `json:"size"`
 	Date    string `json:"date"`
@@ -62,61 +60,60 @@ func newer(a, b string) bool {
 	return false
 }
 
-var shaInBody = regexp.MustCompile(`(?i)sha-?256:?\s*([0-9a-f]{64})`)
-var versionTag = regexp.MustCompile(`^admin-v(\d+(\.\d+){1,3})$`)
+// storeGet calls a store admin route with the owner sign-in (signing in again if needed).
+func storeGet(path string) (*http.Response, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		t, _, msg := token(attempt > 0)
+		if t == "" {
+			return nil, errors.New(msg)
+		}
+		req, _ := http.NewRequest("GET", site+"/api"+path, nil)
+		req.Header.Set("Authorization", "Bearer "+t)
+		req.Header.Set("User-Agent", userAgent)
+		c := &http.Client{Timeout: 10 * time.Minute}
+		res, err := c.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		if res.StatusCode == 401 && attempt == 0 {
+			res.Body.Close()
+			continue
+		}
+		return res, nil
+	}
+	return nil, errors.New("needlogin")
+}
+
+var shaRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func fetchLatest() (*release, error) {
-	req, _ := http.NewRequest("GET", releasesURL, nil)
-	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	c := &http.Client{Timeout: 30 * time.Second}
-	res, err := c.Do(req)
+	res, err := storeGet("/admin/app-update")
 	if err != nil {
 		return nil, err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return nil, fmt.Errorf("GitHub answered %d", res.StatusCode)
+		return nil, fmt.Errorf("the store answered %d", res.StatusCode)
 	}
-	var list []struct {
-		Tag        string `json:"tag_name"`
-		Body       string `json:"body"`
-		Draft      bool   `json:"draft"`
-		Prerelease bool   `json:"prerelease"`
-		Published  string `json:"published_at"`
-		Assets     []struct {
-			Name   string `json:"name"`
-			URL    string `json:"browser_download_url"`
-			Size   int64  `json:"size"`
-			Digest string `json:"digest"`
-		} `json:"assets"`
+	var out struct {
+		Versions []struct {
+			Version  string `json:"version"`
+			Size     int64  `json:"size"`
+			SHA256   string `json:"sha256"`
+			Notes    string `json:"notes"`
+			Released string `json:"released_at"`
+		} `json:"versions"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&list); err != nil {
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&out); err != nil {
 		return nil, err
 	}
 	var best *release
-	for _, r := range list {
-		m := versionTag.FindStringSubmatch(r.Tag)
-		if m == nil || r.Draft || r.Prerelease {
+	for _, v := range out.Versions {
+		if !shaRe.MatchString(v.SHA256) { // never install a file we can't check
 			continue
 		}
-		for _, a := range r.Assets {
-			if a.Name != assetName && a.Name != strings.ReplaceAll(assetName, " ", ".") {
-				continue
-			}
-			sum := strings.TrimPrefix(strings.ToLower(a.Digest), "sha256:")
-			if len(sum) != 64 {
-				if s := shaInBody.FindStringSubmatch(r.Body); s != nil {
-					sum = strings.ToLower(s[1])
-				}
-			}
-			if len(sum) != 64 || (!strings.HasPrefix(a.URL, "https://github.com/") && !testDownloads) {
-				continue // never install a file we can't check
-			}
-			notes := strings.TrimSpace(shaInBody.ReplaceAllString(r.Body, ""))
-			if best == nil || newer(m[1], best.Version) {
-				best = &release{Version: m[1], Notes: notes, URL: a.URL, SHA256: sum, Size: a.Size, Date: r.Published}
-			}
+		if best == nil || newer(v.Version, best.Version) {
+			best = &release{Version: v.Version, Notes: v.Notes, SHA256: v.SHA256, Size: v.Size, Date: v.Released}
 		}
 	}
 	return best, nil
@@ -193,16 +190,13 @@ func handleUpdateInstall(w http.ResponseWriter, r *http.Request) {
 func downloadAndSwap(rel *release, exe string) error {
 	tmp := exe + ".download"
 	os.Remove(tmp)
-	req, _ := http.NewRequest("GET", rel.URL, nil)
-	req.Header.Set("User-Agent", userAgent)
-	c := &http.Client{Timeout: 10 * time.Minute}
-	res, err := c.Do(req)
+	res, err := storeGet("/admin/app-update/download?version=" + url.QueryEscape(rel.Version))
 	if err != nil {
 		return errors.New("Couldn't download the update. Check the internet connection. (" + err.Error() + ")")
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		return fmt.Errorf("Couldn't download the update (GitHub answered %d).", res.StatusCode)
+		return fmt.Errorf("Couldn't download the update (the store answered %d).", res.StatusCode)
 	}
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)
 	if err != nil {

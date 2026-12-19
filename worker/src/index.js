@@ -92,6 +92,8 @@ async function route(req, env, ctx) {
     if (p === '/api/admin/free-licenses/revoke' && m === 'POST') return revokeFreeLicense(req, env);
     if (p === '/api/admin/releases' && m === 'PUT') return uploadRelease(req, url, env);
     if (p === '/api/admin/prices' && m === 'POST') return savePrices(req, env);
+    if (p === '/api/admin/app-update' && m === 'GET') return appUpdates(env);
+    if (p === '/api/admin/app-update/download' && m === 'GET') return appUpdateDownload(url, env);
     if (p === '/api/admin/customer' && m === 'GET') return findCustomer(url, env);
     if (p === '/api/admin/licenses/cancel-billing' && m === 'POST') return adminCancelBilling(req, env);
     // Tax & Compliance
@@ -983,6 +985,20 @@ async function adminCancelBilling(req, env) {
   const sub = await pp(env, 'GET', '/v1/billing/subscriptions/' + encodeURIComponent(subId));
   if (lic) await applySubscription(env, lic, sub);
   return json({ ok: true, status: sub.status });
+}
+
+// 4Leaf Admin's own updates. Versions are uploaded like any program's (product 'admin-app')
+// and kept in private storage: only a signed-in owner can see or download them.
+async function appUpdates(env) {
+  return json({ versions: (await env.DB.prepare("SELECT version, file_name, size, sha256, notes, released_at FROM releases WHERE product_id = 'admin-app' ORDER BY released_at DESC LIMIT 20").all()).results });
+}
+async function appUpdateDownload(url, env) {
+  if (!env.FILES) fail(503, 'File storage (R2) is not set up yet.');
+  const rel = await env.DB.prepare("SELECT * FROM releases WHERE product_id = 'admin-app' AND version = ?").bind(String(url.searchParams.get('version') || '')).first();
+  if (!rel) fail(404, 'No such version.');
+  const obj = await env.FILES.get(rel.file_key);
+  if (!obj) fail(404, 'File missing.');
+  return new Response(obj.body, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(obj.size), 'Cache-Control': 'private, no-store' } });
 }
 
 async function listReleases(env) {

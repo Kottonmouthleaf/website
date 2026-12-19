@@ -1107,7 +1107,8 @@
   setInterval(() => local('/local/ping').catch(() => {}), 20000);
 
   // ---------- automatic updates ----------
-  // Checks GitHub for a newer 4Leaf Admin at start and every 3 hours; one click installs it.
+  // Asks the 4Leaf store (owner sign-in only) for a newer 4Leaf Admin at start and every 3 hours;
+  // one click installs it. New versions are uploaded privately with "Publish an update".
   let UPDATE = null;
   async function checkForUpdate(force) {
     try { UPDATE = await local('/local/update/check' + (force ? '?force=1' : '')); } catch { return null; }
@@ -1131,12 +1132,41 @@
       setTimeout(() => window.close(), 2500);
     } catch (e) { box.innerHTML = '<b class="bad">Update failed</b><span class="small">' + esc(e.message) + '</span> <button class="link" id="upd-retry" type="button">Try again</button>'; $('upd-retry').onclick = installUpdate; }
   }
+  // Upload a new 4Leaf Admin exe to the store privately (product 'admin-app'). Only this app,
+  // signed in with the owner password, can see or download it.
+  function publishUpdate() {
+    const box = document.createElement('div');
+    box.className = 'modal-back';
+    box.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h2>Publish an update</h2><p class="small">Uploads a new 4Leaf Admin privately to your store. Your other PCs with this app see it within a few hours (or with Check for updates). Nobody else can see or download it.</p>' +
+      '<label class="field">Version<input id="pu-v" placeholder="1.3.2" autocomplete="off" style="max-width:10rem"></label><label class="field">Program file (the new 4Leaf Admin .exe)<input id="pu-f" type="file" accept=".exe"></label>' +
+      '<label class="field">What\'s new<textarea id="pu-n" rows="4" placeholder="One change per line"></textarea></label><div id="pu-m" hidden></div>' +
+      '<div class="row" style="justify-content:flex-end;margin-top:.8rem"><button class="btn ghost" id="pu-no" type="button">Close</button><button class="btn" id="pu-go" type="button">Publish</button></div></div>';
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.querySelector('#pu-no').onclick = close;
+    $('pu-v').focus();
+    busy($('pu-go'), $('pu-m'), async () => {
+      const f = $('pu-f').files[0], v = $('pu-v').value.trim(), notes = $('pu-n').value.trim();
+      if (!/^\d+(\.\d+){1,3}$/.test(v)) throw new Error('Type the version number, like 1.3.2.');
+      if (!f) throw new Error('Choose the new 4Leaf Admin .exe file.');
+      if (!/\.exe$/i.test(f.name)) throw new Error('Choose the .exe file.');
+      msg($('pu-m'), 'Checking ' + f.name + '…');
+      const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join('');
+      msg($('pu-m'), 'Uploading ' + f.name + ' (' + size(f.size) + ')… keep this window open.');
+      const q = new URLSearchParams({ product: 'admin-app', version: v, filename: f.name, sha256: sha, notes });
+      await store('/admin/releases?' + q, { method: 'PUT', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
+      forget('releases');
+      msg($('pu-m'), 'Published version ' + v + '. You can close this box.');
+      $('pu-go').hidden = true;
+    });
+  }
   setInterval(() => checkForUpdate(false), 3 * 3600e3);
   window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== current) go(h); });
 
   (async () => {
     const st = await local('/local/state').catch(() => ({}));
-    $('ver').innerHTML = 'Version ' + esc(st.version || '') + ' · <button class="link" id="upd-check" type="button">Check for updates</button>';
+    $('ver').innerHTML = 'Version ' + esc(st.version || '') + ' · <button class="link" id="upd-check" type="button">Check for updates</button> · <button class="link" id="upd-pub" type="button">Publish an update</button>';
+    $('upd-pub').onclick = publishUpdate;
     $('upd-check').onclick = async () => {
       $('upd-check').textContent = 'Checking…';
       const u = await checkForUpdate(true);
