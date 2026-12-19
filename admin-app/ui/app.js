@@ -81,6 +81,7 @@
       if (id !== current) return;
       if (e instanceof Need && e.message === 'needlogin') return storeLogin();
       if (e instanceof Need && e.message === 'needkey') return keyUnlock();
+      if (e instanceof Need && e.message === 'needringside') return ringsideUnlock();
       main.innerHTML = '<div class="notice err">' + esc(e.message) + '</div><button class="btn ghost" id="retry">Try again</button>';
       $('retry').onclick = render;
     }
@@ -125,7 +126,7 @@
 
   // ---------- one-time unlocks ----------
   function storeLogin() {
-    main.innerHTML = '<h1>Sign in once</h1><div class="panel" style="max-width:520px"><p class="muted small">Type your 4Leaf owner password. It opens everything in this app: the store, Tax & Compliance and Ringside. This app remembers it on this PC, locked to your Windows account, so you won\'t need it again.</p>' +
+    main.innerHTML = '<h1>Sign in once</h1><div class="panel" style="max-width:520px"><p class="muted small">Type your 4Leaf owner password. It opens the store and Tax & Compliance. This app remembers it on this PC, locked to your Windows account, so you won\'t need it again.</p>' +
       '<label class="field">Owner password<input id="pw" type="password" autofocus></label><div id="m" hidden></div><button class="btn" id="go">Sign in</button></div>';
     const goBtn = $('go');
     $('pw').onkeydown = e => { if (e.key === 'Enter') goBtn.click(); };
@@ -138,6 +139,14 @@
       const text = $('kf').files[0] ? await $('kf').files[0].text() : $('kt').value;
       await local('/local/leafious/key', { json: { text } }); render();
     });
+  }
+
+  function ringsideUnlock() {
+    main.innerHTML = '<h1>Unlock Ringside once</h1><div class="panel" style="max-width:600px"><p class="muted small">Ringside has its own master key, separate from the store (the Cloudflare secret RINGSIDE_ADMIN_PASSWORD). Click the button and this app reads it from ringside-secrets.txt on your Desktop. It remembers it on this PC, locked to your Windows account, so you won\'t need to do this again.</p>' +
+      '<div id="m" hidden></div><button class="btn" id="go">Unlock Ringside</button>' +
+      '<details style="margin-top:14px"><summary class="muted small">Or paste the key</summary><label class="field">Ringside master key<input id="rk" type="password" autocomplete="off"></label><button class="btn ghost" id="go2">Unlock with this key</button></details></div>';
+    busy($('go'), $('m'), async () => { await local('/local/ringside/key', { json: { key: '' } }); render(); });
+    busy($('go2'), $('m'), async () => { await local('/local/ringside/key', { json: { key: $('rk').value } }); render(); });
   }
 
   // ---------- shared pieces ----------
@@ -239,6 +248,7 @@
         if (env === 'sandbox') add('warn', 'Leafious is taking TEST money (Sandbox). Switch to Live on the PayPal page when you\'re ready.', 'payments');
       }
     } else if (ls.reason instanceof Need) add('warn', 'Leafious is locked on this PC. Unlock it once with your owner key file.', 'leafious');
+    if (ro.status === 'rejected' && ro.reason instanceof Need && ro.reason.message === 'needringside') add('info', 'Ringside is locked on this PC. Open the Ringside tab and click Unlock once.', 'ringside');
     if (ro.status === 'fulfilled') {
       const o = ro.value;
       if (o.pending.length) add('warn', o.pending.length + ' Ringside agency application(s) waiting for you.', 'ringside');
@@ -1101,7 +1111,7 @@
     if (hiddenAt && Date.now() - hiddenAt > 10 * 60e3 && !document.querySelector('.modal-back') && !main.querySelector('input:focus,textarea:focus')) $('refresh').click();
   });
   $('lock').onclick = async () => {
-    if (!await ask({ title: 'Forget saved sign-ins?', text: 'This PC forgets the owner password, the Leafious key and the LIVE Stats sign-in code. You\'ll be asked for them again next time.', ok: 'Forget them' })) return;
+    if (!await ask({ title: 'Forget saved sign-ins?', text: 'This PC forgets the owner password, the Leafious key, the Ringside master key and the LIVE Stats sign-in code. You\'ll be asked for them again next time.', ok: 'Forget them' })) return;
     await local('/local/forget', { json: { what: 'all' } }); render();
   };
   setInterval(() => local('/local/ping').catch(() => {}), 20000);

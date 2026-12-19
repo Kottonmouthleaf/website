@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	appVersion = "1.3.1"
+	appVersion = "1.3.2"
 	userAgent  = "4LeafAdmin/" + appVersion
 )
 
@@ -66,6 +66,9 @@ type Settings struct {
 	// LIVE Stats (1.3.0): its web address and its ADMIN_TOKEN (DPAPI-encrypted).
 	LiveStatsURL   string `json:"liveStatsUrl,omitempty"`
 	LiveStatsToken string `json:"liveStatsToken,omitempty"`
+	// Ringside (1.3.2): its own master key, the Cloudflare secret RINGSIDE_ADMIN_PASSWORD
+	// (DPAPI-encrypted). Never the store's password.
+	RingsideKey string `json:"ringsideKey,omitempty"`
 }
 
 func settingsPath() string {
@@ -507,12 +510,14 @@ func handleLeafiousPublish(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---------- Ringside (master key = Cloudflare secret RINGSIDE_ADMIN_PASSWORD) ----------
+// Ringside is kept apart from the store: it has its own master key, asked for once
+// (or read from ringside-secrets.txt) and saved DPAPI-encrypted. The store password is never sent.
 
-func ringsideCall(password string, body []byte) (int, []byte, error) {
+func ringsideCall(key string, body []byte) (int, []byte, error) {
 	req, _ := http.NewRequest("POST", site+"/api/ringside/admin", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", userAgent)
-	req.Header.Set("X-4Leaf-Owner-Password", password)
+	req.Header.Set("X-Ringside-Master-Key", key)
 	res, err := client.Do(req)
 	if err != nil {
 		return 0, nil, err
@@ -522,7 +527,6 @@ func ringsideCall(password string, body []byte) (int, []byte, error) {
 	return res.StatusCode, b, nil
 }
 
-// handleRingsideCall uses the same owner password as the store: one password for everything.
 func handleRingsideCall(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	if err != nil || !json.Valid(body) {
@@ -530,14 +534,14 @@ func handleRingsideCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mu.Lock()
-	enc := settings.StorePassword
+	enc := settings.RingsideKey
 	mu.Unlock()
-	pw, err := unprotectB64(enc)
+	key, err := unprotectB64(enc)
 	if enc == "" || err != nil {
-		fail(w, 401, "needlogin")
+		fail(w, 401, "needringside")
 		return
 	}
-	st, out, err := ringsideCall(string(pw), body)
+	st, out, err := ringsideCall(string(key), body)
 	var act struct{ Action string }
 	json.Unmarshal(body, &act)
 	if !readOnly(act.Action) {
@@ -547,12 +551,12 @@ func handleRingsideCall(w http.ResponseWriter, r *http.Request) {
 		fail(w, 502, netErr(err))
 		return
 	}
-	if st == 401 { // password changed on Cloudflare: ask again
+	if st == 401 { // master key changed on Cloudflare: ask again (the store sign-in is left alone)
 		mu.Lock()
-		settings.StorePassword, storeTok = "", ""
+		settings.RingsideKey = ""
 		saveSettings()
 		mu.Unlock()
-		fail(w, 401, "needlogin")
+		fail(w, 401, "needringside")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -560,12 +564,78 @@ func handleRingsideCall(w http.ResponseWriter, r *http.Request) {
 	w.Write(out)
 }
 
+// ringsideKeyFromFile looks for RINGSIDE_ADMIN_PASSWORD in ringside-secrets.txt
+// (the file the Ringside setup script used) on the Desktop.
+func ringsideKeyFromFile() string {
+	home := os.Getenv("USERPROFILE")
+	var dirs []string
+	for _, d := range []string{filepath.Join(home, "Desktop"), filepath.Join(os.Getenv("OneDrive"), "Desktop"), filepath.Join(home, "OneDrive", "Desktop")} {
+		dirs = append(dirs, filepath.Join(d, "ringside-handoff"), filepath.Join(d, "Ringside Passwords"), d)
+	}
+	for _, d := range dirs {
+		b, err := os.ReadFile(filepath.Join(d, "ringside-secrets.txt"))
+		if err != nil {
+			continue
+		}
+		lines := strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n")
+		for i, l := range lines {
+			if strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "NAME:")) == "RINGSIDE_ADMIN_PASSWORD" && i+1 < len(lines) {
+				v := strings.TrimSpace(lines[i+1])
+				if strings.HasPrefix(v, "VALUE:") {
+					if v = strings.TrimSpace(strings.TrimPrefix(v, "VALUE:")); v != "" {
+						return v
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// handleRingsideKey checks the master key with the server, then saves it.
+// Empty key: read it from ringside-secrets.txt.
+func handleRingsideKey(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Key string }
+	readBody(r, &in)
+	key := strings.TrimSpace(in.Key)
+	if key == "" {
+		if key = ringsideKeyFromFile(); key == "" {
+			fail(w, 404, "ringside-secrets.txt wasn't found on the Desktop. Paste the key instead.")
+			return
+		}
+	}
+	st, out, err := ringsideCall(key, []byte(`{"action":"login"}`))
+	if err != nil {
+		fail(w, 502, netErr(err))
+		return
+	}
+	if st != 200 {
+		var e struct{ Message string }
+		json.Unmarshal(out, &e)
+		if e.Message == "" {
+			e.Message = fmt.Sprintf("Ringside said %d.", st)
+		}
+		fail(w, 400, e.Message)
+		return
+	}
+	enc, err := protectB64([]byte(key))
+	if err != nil {
+		fail(w, 500, "Couldn't save the key on this PC.")
+		return
+	}
+	mu.Lock()
+	settings.RingsideKey = enc
+	saveSettings()
+	mu.Unlock()
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
 // ---------- the rest ----------
 
 func handleState(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	defer mu.Unlock()
-	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "livestats": settings.LiveStatsURL != "", "livestatsUrl": settings.LiveStatsURL, "version": appVersion})
+	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "livestats": settings.LiveStatsURL != "", "ringside": settings.RingsideKey != "", "livestatsUrl": settings.LiveStatsURL, "version": appVersion})
 }
 func handleForget(w http.ResponseWriter, r *http.Request) {
 	var in struct{ What string }
@@ -579,6 +649,9 @@ func handleForget(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.What == "livestats" || in.What == "all" {
 		settings.LiveStatsURL, settings.LiveStatsToken = "", ""
+	}
+	if in.What == "ringside" || in.What == "all" {
+		settings.RingsideKey = ""
 	}
 	saveSettings()
 	mu.Unlock()
@@ -661,6 +734,7 @@ func main() {
 	api("/local/leafious/call", "POST", handleLeafiousCall)
 	api("/local/leafious/publish", "POST", handleLeafiousPublish)
 	api("/local/ringside/call", "POST", handleRingsideCall)
+	api("/local/ringside/key", "POST", handleRingsideKey)
 	api("/local/activity", "GET", handleActivity)
 	api("/local/update/check", "GET", handleUpdateCheck)
 	api("/local/update/install", "POST", handleUpdateInstall)
