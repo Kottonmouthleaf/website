@@ -245,6 +245,7 @@
       const disp = o.matches.filter(m => m.status === 'disputed').length;
       if (disp) add('warn', disp + ' disputed Ringside match(es) to settle.', 'ringside');
     }
+    if (UPDATE && UPDATE.available) add('warn', '4Leaf Admin ' + UPDATE.latest.version + ' is out. Click "Update now" at the left.');
     if (lst.status === 'fulfilled' && !lst.value.livestats) add('info', 'LIVE Stats isn\'t connected to this app yet.', 'livestats');
     const order = { bad: 0, warn: 1, info: 2 };
     todo.sort((a, b) => order[a.level] - order[b.level]);
@@ -1104,11 +1105,45 @@
     await local('/local/forget', { json: { what: 'all' } }); render();
   };
   setInterval(() => local('/local/ping').catch(() => {}), 20000);
+
+  // ---------- automatic updates ----------
+  // Checks GitHub for a newer 4Leaf Admin at start and every 3 hours; one click installs it.
+  let UPDATE = null;
+  async function checkForUpdate(force) {
+    try { UPDATE = await local('/local/update/check' + (force ? '?force=1' : '')); } catch { return null; }
+    const box = $('upd');
+    if (UPDATE.available) {
+      box.innerHTML = '<b>⬆️ Version ' + esc(UPDATE.latest.version) + ' is ready</b><button class="btn sm" id="upd-go" type="button">Update now</button> <button class="link" id="upd-what" type="button">What\'s new</button>';
+      box.hidden = false;
+      $('upd-go').onclick = installUpdate; $('upd-what').onclick = installUpdate;
+    } else box.hidden = true;
+    return UPDATE;
+  }
+  async function installUpdate() {
+    const u = UPDATE && UPDATE.latest; if (!u) return;
+    const notes = esc(u.notes || 'No notes for this version.').replace(/\n/g, '<br>');
+    if (!await ask({ title: 'Update to version ' + u.version + '?', text: '<span class="small">' + notes + '</span><br><br>The app downloads it (' + esc(size(u.size)) + '), checks it, then closes and reopens by itself. Anything you were typing on this page is lost.', ok: 'Update now' })) return;
+    const box = $('upd'); box.innerHTML = '<b>Downloading version ' + esc(u.version) + '…</b>Keep this window open.';
+    try {
+      await local('/local/update/install', { json: {} });
+      box.innerHTML = '<b>Updated.</b>Reopening…';
+      main.innerHTML = '<div class="notice">4Leaf Admin ' + esc(u.version) + ' is installed and opening in a new window. You can close this one.</div>';
+      setTimeout(() => window.close(), 2500);
+    } catch (e) { box.innerHTML = '<b class="bad">Update failed</b><span class="small">' + esc(e.message) + '</span> <button class="link" id="upd-retry" type="button">Try again</button>'; $('upd-retry').onclick = installUpdate; }
+  }
+  setInterval(() => checkForUpdate(false), 3 * 3600e3);
   window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h && h !== current) go(h); });
 
   (async () => {
     const st = await local('/local/state').catch(() => ({}));
-    $('ver').textContent = 'Version ' + (st.version || '');
+    $('ver').innerHTML = 'Version ' + esc(st.version || '') + ' · <button class="link" id="upd-check" type="button">Check for updates</button>';
+    $('upd-check').onclick = async () => {
+      $('upd-check').textContent = 'Checking…';
+      const u = await checkForUpdate(true);
+      $('upd-check').textContent = !u ? 'Couldn\'t check' : u.available ? 'Update available' : u.error ? 'Couldn\'t check' : 'Up to date';
+      setTimeout(() => { $('upd-check').textContent = 'Check for updates'; }, 5000);
+    };
+    checkForUpdate(false);
     await loadProducts();
     drawTabs(); render();
   })();
