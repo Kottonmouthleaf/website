@@ -37,9 +37,10 @@ window.PRODUCTS = [
     name: 'Leafious',
     icon: '⚡',
     category: 'Creator tools',
-    status: 'available',
+    // Beta or paid follows LEAFIOUS_PAID in config.js.
+    status: (window.SITE || {}).LEAFIOUS_PAID ? 'available' : 'beta',
     platforms: ['Windows', 'Android', 'iOS'],
-    trial: { badge: 'Free trial', text: 'Free 3-day trial, then $9.99 a month or $99 a year.' },
+    trial: (window.SITE || {}).LEAFIOUS_PAID ? { badge: 'Free trial', text: 'Free 3-day trial, then $9.99 a month or $99 a year.' } : undefined,
     summary: 'An all-in-one stream companion for alerts, chat commands, gift actions and moderation across TikTok, Twitch, YouTube, Kick and more.',
     downloads: 'leafious',
     video: { src: 'assets/videos/leafious-intro-2026.mp4', poster: 'assets/videos/leafious-intro-2026.jpg', length: '1:02', tall: true },

@@ -6,6 +6,12 @@ window.SITE = {
   //   true  = live: the card opens the store and people can buy and download.
   GEARLEAF_LIVE: false,
 
+  // Leafious paid plans switch.
+  //   false = Leafious is in beta: free, no trial or prices shown, and the
+  //           Leafious subscribe page says there's nothing to buy right now.
+  //   true  = paid: the card shows the free trial and prices, and people can subscribe.
+  LEAFIOUS_PAID: false,
+
   // Leafious downloads, one switch per platform:
   //   false = invite-only beta (button sends a beta application email)
   //   true  = public (button downloads the newest installer for that platform,

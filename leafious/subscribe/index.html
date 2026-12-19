@@ -93,6 +93,13 @@
     }
 
     async function start() {
+      // While Leafious is in beta (LEAFIOUS_PAID false in config.js) there's nothing to buy.
+      if (!S.LEAFIOUS_PAID) {
+        document.getElementById('sub').textContent = 'Leafious is in beta right now.';
+        main.innerHTML = box('<b>Leafious is free while it&rsquo;s in beta.</b> There&rsquo;s nothing to buy and no subscription needed right now. ' +
+          'Paid plans will come back later, and we&rsquo;ll say so here and in the app first. Questions? ' + emailUs + '.');
+        return;
+      }
       try { info = await (await fetch(API + '/v1/plans' + (q.get('env') ? '?env=' + encodeURIComponent(q.get('env')) : ''))).json(); }
       catch (e) { main.innerHTML = box('Can&rsquo;t load the plans right now. Please try again in a minute.'); return; }
       plans = (info.plans || []).filter(p => p.paypalPlanId);
