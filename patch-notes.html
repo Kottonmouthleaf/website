@@ -92,7 +92,7 @@
   </footer>
 
   <script src="config.js"></script>
-  <script src="products.js?v=9"></script>
+  <script src="products.js?v=10"></script>
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
 
@@ -101,16 +101,23 @@
       - releasesRepo: GitHub releases on that repo (automatic).
       - file: patch-notes/<product>.md in this repo, for notes written by hand.
         Add a new section at the top of the file for each update:  ## Version or title | Date
-      Every product with "patchNotes" gets its own tab, in the same order as products.js.
+      Every product in products.js gets its own tab, in the same order, including ones in development.
     */
+    // Every product in products.js gets a tab, live or still in development.
+    // Its hand-written notes are always patch-notes/<id>.md unless "file" says otherwise.
+    // (Only patchNotes: false hides a product from this page.)
+    const SITE0 = window.SITE || {};
     const PRODUCTS = {};
-    (window.PRODUCTS || []).filter(x => x.patchNotes).forEach(x => {
+    (window.PRODUCTS || []).filter(x => x.patchNotes !== false).forEach(x => {
+      const dev = x.status === 'soon' || (!!x.liveSwitch && !SITE0[x.liveSwitch]);
       PRODUCTS[x.id] = Object.assign({
         name: x.name,
-        link: x.link,
+        link: dev ? null : x.link,
         downloads: x.downloads,
-        emptyText: x.status === 'soon' ? x.name + ' is still in development. Patch notes will appear here when it launches.' : 'No patch notes yet.'
-      }, x.patchNotes);
+        dev: dev,
+        file: 'patch-notes/' + x.id + '.md',
+        emptyText: dev ? x.name + ' is in development. Updates will be posted here as the work happens, before and after launch.' : 'No patch notes yet.'
+      }, x.patchNotes || {});
     });
     const FIRST = Object.keys(PRODUCTS)[0];
     document.getElementById('tabs').innerHTML = Object.keys(PRODUCTS).map(k =>
@@ -274,11 +281,12 @@
       } catch (e) {}
 
       if (!entries.length) {
-        panel.innerHTML = '<p class="empty">' + esc(p.emptyText || 'No patch notes yet.') + '</p>';
+        panel.innerHTML = '<p class="empty">' + (p.dev ? '🛠️ ' : '') + esc(p.emptyText || 'No patch notes yet.') + '</p>';
         return;
       }
       const extra = p.link ? '<div class="entry-links"><a class="btn btn-ghost" href="' + p.link.href + '" target="_blank" rel="noopener">' + esc(p.link.text) + '</a></div>' : '';
-      const betaNote = hideDl ? '<p class="empty" style="margin-bottom:20px">' + esc(p.name) + ' is in an invite-only beta right now.' + (SITE.betaEmail ? ' <a href="mailto:' + SITE.betaEmail + '?subject=' + encodeURIComponent(p.name + ' beta request') + '">Apply for the beta</a>.' : '') + '</p>' : '';
+      const devNote = p.dev ? '<p class="empty" style="margin-bottom:20px">🛠️ ' + esc(p.name) + ' is in development. These are development updates; it isn\'t out yet.</p>' : '';
+      const betaNote = devNote + (hideDl ? '<p class="empty" style="margin-bottom:20px">' + esc(p.name) + ' is in an invite-only beta right now.' + (SITE.betaEmail ? ' <a href="mailto:' + SITE.betaEmail + '?subject=' + encodeURIComponent(p.name + ' beta request') + '">Apply for the beta</a>.' : '') + '</p>' : '');
       const render = list => list.map((e, i) =>
         entryHTML(e, i, e.links ? '<div class="entry-links">' + e.links + '</div>' : (i === 0 ? extra : ''))).join('');
       if (p.platforms) {
