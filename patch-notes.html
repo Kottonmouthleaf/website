@@ -248,7 +248,9 @@
         try {
           const r = await fetch('https://api.github.com/repos/' + p.releasesRepo + '/releases?per_page=100');
           if (r.ok) {
-            const rels = (await r.json()).filter(x => !x.draft);
+            // Newest first by publish date. GitHub sorts by tag name as text, which puts 0.12.11 below 0.12.2.
+            const rels = (await r.json()).filter(x => !x.draft)
+              .sort((a, b) => new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at));
             entries = rels.map(x => {
               // Drop the "What's new in …" heading GitHub notes often start with; the card already shows the version.
               const body = cleanNotes(x.body, x.name || x.tag_name);
