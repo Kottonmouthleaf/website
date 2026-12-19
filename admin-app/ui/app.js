@@ -832,9 +832,13 @@
   }
 
   // ---------- Leafious key actions (shared by the Leafious tab, Find a customer and Free access) ----------
-  // Leafious runs on its own server, which holds its PayPal billing. This app can't cancel a
-  // Leafious subscription there, so it copies the subscription ID and opens PayPal for you.
-  const PP_SUBS = 'https://www.paypal.com/billing/subscriptions';
+  // Leafious bills through the same PayPal account as the store, so the store cancels its
+  // subscriptions by PayPal ID. Sandbox (test) subscriptions can't be cancelled that way.
+  const cancelLeafBilling = async s => {
+    if (s.env === 'sandbox') throw new Error('This is a test (Sandbox) subscription. Cancel it in the PayPal sandbox.');
+    const r = await store('/admin/licenses/cancel-billing', { json: { subscription_id: s.subscriptionId } });
+    return String(r.status || '').toLowerCase();
+  };
   function leafActionSelect(s, i) {
     const devs = (s.devices || []).map(d => '<option value="dev:' + esc(d) + '">Remove device ' + esc(String(d).slice(0, 8).toUpperCase()) + '</option>').join('');
     return '<select data-lsub="' + esc(i) + '"><option value="">Choose…</option><option value="d7">Give 7 free days</option><option value="d30">Give 30 free days</option>' + devs +
@@ -847,25 +851,26 @@
       if (!v || !s) return;
       const paid = s.subscriptionId && (s.status === 'active' || s.status === 'past_due');
       const billingNote = 'PayPal billing (subscription <span class="mono">' + esc(s.subscriptionId || '') + '</span>) is separate.';
-      let action, data = { key: s.key }, done, openPP = false;
+      let action, data = { key: s.key }, done, cancelPP = false;
       if (v === 'd7' || v === 'd30') { action = 'grantTime'; data.days = v === 'd7' ? 7 : 30; done = data.days + ' free days added.'; }
       else if (v === 'revoke') {
-        const r = await ask({ title: 'Turn off access for ' + s.key + '?', text: 'Leafious locks for them within 5 minutes.' + (paid ? ' ' + billingNote : ''), check: paid ? 'Also open PayPal so I can cancel their billing (the subscription ID is copied for you)' : null, checked: true, ok: 'Turn off', danger: true });
-        if (!r) return; action = 'revoke'; done = 'Access turned off.'; openPP = r.checked;
+        const r = await ask({ title: 'Turn off access for ' + s.key + '?', text: 'Leafious locks for them within 5 minutes.' + (paid ? ' ' + billingNote : ''), check: paid ? 'Also cancel their PayPal billing' : null, checked: true, ok: 'Turn off', danger: true });
+        if (!r) return; action = 'revoke'; done = 'Access turned off.'; cancelPP = r.checked;
       }
       else if (v === 'restore') { action = 'restore'; done = 'Access restored.'; }
       else if (v === 'billing') {
-        if (!await ask({ title: 'Cancel PayPal billing for ' + s.key + '?', text: 'Leafious keeps its own billing, so this is done in PayPal. Clicking Continue copies the subscription ID (<span class="mono">' + esc(s.subscriptionId) + '</span>) and opens PayPal\'s subscriptions page. Paste the ID in the search box there and click Cancel.', ok: 'Continue' })) return;
-        await copy(s.subscriptionId); open(PP_SUBS); return msg(out, 'Subscription ID copied. Finish the cancel in PayPal.');
+        if (!await ask({ title: 'Cancel PayPal billing for ' + s.key + '?', text: 'PayPal stops charging them (subscription <span class="mono">' + esc(s.subscriptionId) + '</span>). Their key keeps working until the time they paid for runs out.', ok: 'Cancel billing', danger: true })) return;
+        try { const st = await cancelLeafBilling(s); forget('leafsubs'); await reload(); msg(out, 'Billing cancelled (PayPal says: ' + st + ').'); } catch (err) { if (err instanceof Need) render(); else msg(out, err.message, true); }
+        return;
       }
       else if (v === 'delete') {
-        const r = await ask({ title: 'Delete key ' + s.key + ' forever?', text: 'It stops working on every device and can\'t be brought back.' + (paid ? ' ' + billingNote + ' <b>PayPal keeps charging them until it\'s cancelled there.</b>' : ''), type: 'delete', check: paid ? 'Also open PayPal so I can cancel their billing (the subscription ID is copied for you)' : null, checked: true, ok: 'Delete key', danger: true });
-        if (!r) return; action = 'deleteLicense'; done = 'Key deleted.'; openPP = r.checked;
+        const r = await ask({ title: 'Delete key ' + s.key + ' forever?', text: 'It stops working on every device and can\'t be brought back.' + (paid ? ' ' + billingNote + ' <b>PayPal keeps charging them unless it\'s cancelled.</b>' : ''), type: 'delete', check: paid ? 'Also cancel their PayPal billing' : null, checked: true, ok: 'Delete key', danger: true });
+        if (!r) return; action = 'deleteLicense'; done = 'Key deleted.'; cancelPP = r.checked;
       }
       else if (v.startsWith('dev:')) { action = 'removeDevice'; data.device = v.slice(4); done = 'Device removed. They can use the key on another device now.'; }
       try {
+        if (cancelPP) { const st = await cancelLeafBilling(s); done += ' PayPal billing cancelled (' + st + ').'; } // first, so a failed cancel leaves the key alone
         await leaf(action, data);
-        if (openPP) { await copy(s.subscriptionId); open(PP_SUBS); done += ' Subscription ID copied: cancel it in the PayPal window that just opened.'; }
         await reload(); msg(out, done);
       } catch (err) { if (err instanceof Need) render(); else msg(out, err.message, true); }
     });

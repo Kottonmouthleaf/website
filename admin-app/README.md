@@ -17,8 +17,8 @@ New in 1.3.0:
 - **Activity log**: every change made from the app, kept in `%APPDATA%\4Leaf Admin\activity.log`
   (no secrets are written).
 - **LIVE Stats** tab: connects with the LIVE Stats address and its ADMIN_TOKEN (saved with DPAPI).
-- Cancel a store license's PayPal billing (`POST /api/admin/licenses/cancel-billing`). Leafious
-  billing lives on the Leafious server, so the app copies the subscription ID and opens PayPal.
+- Cancel PayPal billing in one click (`POST /api/admin/licenses/cancel-billing`): store licenses by
+  key, Leafious subscriptions by their PayPal ID (Leafious bills through the same PayPal account).
 - Confirm boxes instead of browser pop-ups (type-to-confirm for deletes), a "data on screen is
   N minutes old" line, and Taxes cut to three sub-tabs with a simpler period picker.
 

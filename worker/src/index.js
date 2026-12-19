@@ -964,17 +964,24 @@ async function findCustomer(url, env) {
 }
 
 // Owner stops a store license's PayPal billing (Updates & Priority Support) from 4Leaf Admin.
+// Also cancels a Leafious subscription by its PayPal ID: Leafious bills through the same PayPal
+// account (see paypalCreds), so the store can cancel it even though Leafious keeps its own records.
 async function adminCancelBilling(req, env) {
   const b = await body(req);
-  const lic = await env.DB.prepare('SELECT * FROM licenses WHERE license_key = ?').bind(String(b.license_key || '').trim().toUpperCase()).first();
-  if (!lic || !lic.subscription_id) fail(404, 'That key has no PayPal billing.');
+  let lic = null, subId = String(b.subscription_id || '').trim();
+  if (!subId) {
+    lic = await env.DB.prepare('SELECT * FROM licenses WHERE license_key = ?').bind(String(b.license_key || '').trim().toUpperCase()).first();
+    if (!lic || !lic.subscription_id) fail(404, 'That key has no PayPal billing.');
+    subId = lic.subscription_id;
+  }
+  if (!/^I-[A-Z0-9]{6,30}$/.test(subId)) fail(400, 'That doesn\'t look like a PayPal subscription ID (they start with I-).');
   try {
-    await pp(env, 'POST', '/v1/billing/subscriptions/' + encodeURIComponent(lic.subscription_id) + '/cancel', { reason: 'Cancelled by 4Leaf Software' });
+    await pp(env, 'POST', '/v1/billing/subscriptions/' + encodeURIComponent(subId) + '/cancel', { reason: 'Cancelled by 4Leaf Software' });
   } catch (e) {
     if (!/SUBSCRIPTION_STATUS_INVALID|not.*active/i.test(JSON.stringify(e.paypal || e.message))) throw e;
   }
-  const sub = await pp(env, 'GET', '/v1/billing/subscriptions/' + encodeURIComponent(lic.subscription_id));
-  await applySubscription(env, lic, sub);
+  const sub = await pp(env, 'GET', '/v1/billing/subscriptions/' + encodeURIComponent(subId));
+  if (lic) await applySubscription(env, lic, sub);
   return json({ ok: true, status: sub.status });
 }
 
