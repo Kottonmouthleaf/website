@@ -17,7 +17,7 @@
     const r = await fetch(path, { method: opts.method || (opts.json !== undefined || opts.body ? 'POST' : 'GET'), headers, body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body });
     if (opts.raw && r.ok) return r;
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401 && ['needlogin', 'needkey', 'needringside'].includes(j.error)) throw new Need(j.error);
+    if (r.status === 401 && ['needlogin', 'needkey', 'needringside', 'needstatdrop'].includes(j.error)) throw new Need(j.error);
     if (!r.ok || j.ok === false) { const e = new Error(j.message || j.error || ('Error ' + r.status)); e.status = r.status; throw e; }
     return j;
   }
@@ -52,7 +52,6 @@
     const b = (id, icon, name, extra) => '<button data-tab="' + esc(id) + '"' + (id === current ? ' class="on"' : '') + '><span>' + icon + '</span><span>' + esc(name) + '</span>' + (extra || '') + '</button>';
     $('tabs').innerHTML = b('home', '🏠', 'Home') + b('customers', '🔎', 'Find a customer') +
       '<div class="group">Programs</div>' + PRODUCTS.map(p => b(p.id, esc(p.icon || '•'), p.name, pill(p))).join('') + (PRODUCTS.some(p => p.id === 'ringside') ? '' : b('ringside', '🥊', 'Ringside')) +
-      b('livestats', '📈', 'LIVE Stats') +
       '<div class="group">Business</div>' + b('payments', '💳', 'PayPal') + b('prices', '🏷️', 'Prices') + b('free', '🎁', 'Free access') + b('taxes', '🧾', 'Taxes') + b('activity', '📜', 'Activity log');
   }
   $('tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) go(t.dataset.tab); };
@@ -82,6 +81,7 @@
       if (e instanceof Need && e.message === 'needlogin') return storeLogin();
       if (e instanceof Need && e.message === 'needkey') return keyUnlock();
       if (e instanceof Need && e.message === 'needringside') return ringsideUnlock();
+      if (e instanceof Need && e.message === 'needstatdrop') return statdropUnlock();
       main.innerHTML = '<div class="notice err">' + esc(e.message) + '</div><button class="btn ghost" id="retry">Try again</button>';
       $('retry').onclick = render;
     }
@@ -105,6 +105,7 @@
       box.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h2>' + esc(o.title) + '</h2>' + (o.text ? '<p>' + o.text + '</p>' : '') +
         (o.check ? '<label class="small" style="display:flex;gap:.5rem;align-items:flex-start;margin:.4rem 0"><input type="checkbox" id="mq-check"' + (o.checked ? ' checked' : '') + '><span>' + esc(o.check) + '</span></label>' : '') +
         (o.type ? '<label class="field"><span>Type <b class="mono">' + esc(o.type) + '</b> to confirm</span><input id="mq-type" autocomplete="off" spellcheck="false"></label>' : '') +
+        (o.select ? '<label class="field">' + esc(o.label || '') + '<select id="mq-in">' + o.select.map(([v, n]) => '<option value="' + esc(v) + '"' + (String(v) === String(o.value == null ? '' : o.value) ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '') +
         (o.input != null ? '<label class="field">' + esc(o.label || '') + '<input id="mq-in" value="' + esc(o.input) + '"' + (o.inputType ? ' type="' + esc(o.inputType) + '"' : '') + '></label>' : '') +
         '<div class="row" style="justify-content:flex-end;margin-top:.8rem"><button class="btn ghost" id="mq-no" type="button">Cancel</button><button class="btn' + (o.danger ? ' danger' : '') + '" id="mq-ok" type="button">' + esc(o.ok || 'OK') + '</button></div></div>';
       document.body.appendChild(box);
@@ -256,7 +257,7 @@
       if (disp) add('warn', disp + ' disputed Ringside match(es) to settle.', 'ringside');
     }
     if (UPDATE && UPDATE.available) add('warn', '4Leaf Admin ' + UPDATE.latest.version + ' is out. Click "Update now" at the left.');
-    if (lst.status === 'fulfilled' && !lst.value.livestats) add('info', 'LIVE Stats isn\'t connected to this app yet.', 'livestats');
+    if (lst.status === 'fulfilled' && !lst.value.statdrop) add('info', 'Statdrop master control isn\'t unlocked on this PC yet.', 'statdrop');
     const order = { bad: 0, warn: 1, info: 2 };
     todo.sort((a, b) => order[a.level] - order[b.level]);
     $('h-todo').innerHTML = todo.map(t => '<li class="' + t.level + '">' + (t.goTo ? '<a href="#" data-go="' + esc(t.goTo) + '" data-arg="' + esc(t.arg || '') + '">' + esc(t.text) + '</a>' : esc(t.text)) + '</li>').join('') ||
@@ -435,7 +436,7 @@
   const freeCodes2 = () => freeCodes();
   async function freeView() {
     document.title = '4Leaf Admin · Free access';
-    const progs = PRODUCTS.filter(p => p.id !== 'ringside');
+    const progs = PRODUCTS.filter(p => p.id !== 'ringside' && p.id !== 'statdrop');
     const pre = ARG && progs.some(p => p.id === ARG) ? ARG : (progs[0] || {}).id;
     main.innerHTML = '<h1>Free access</h1><p class="muted">Give someone a working key for any program, at no charge. Send them the key yourself; they type it in where the program asks for a license key. Free keys aren\'t income, so they stay out of the tax ledger.</p>' +
       '<div class="panel"><h2>Give a key</h2><div class="grid-2"><label class="field">Program<select id="g-prog">' + progs.map(p => '<option value="' + esc(p.id) + '"' + (p.id === pre ? ' selected' : '') + '>' + esc(p.icon || '') + ' ' + esc(p.name) + '</option>').join('') + '</select></label>' +
@@ -549,6 +550,218 @@
       msg($('ls-job'), 'Done.'); $('ls-out').hidden = false; $('ls-out').textContent = JSON.stringify(r, null, 2).slice(0, 4000);
     }));
     $('ls-forget').onclick = async () => { if (!await ask({ title: 'Disconnect LIVE Stats?', text: 'This app forgets its address and sign-in code. LIVE Stats itself keeps running.', ok: 'Disconnect' })) return; await local('/local/forget', { json: { what: 'livestats' } }); render(); };
+  }
+
+  // ---------- Statdrop master control (1.4.0) ----------
+  // Statdrop's API with the master key (saved encrypted on this PC). Managers, every team's
+  // creators, and system health. Nothing here can wipe the database: the only thing that erases
+  // data is removing one creator, behind typing their handle.
+  const sd = (method, path, body) => local('/local/statdrop/call', { json: { method, path, body: body === undefined ? null : body } });
+  const sdHandle = h => String(h || '').trim().replace(/^@+/, '');
+  const sdTime = s => s ? new Date(s * 1000).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }) + ' CT' : '—';
+  const sdAgo = (s, now) => { if (!s) return 'never'; const d = Math.max(0, (now || Date.now() / 1000) - s); return d < 90 ? Math.round(d) + ' sec ago' : d < 5400 ? Math.round(d / 60) + ' min ago' : d < 129600 ? Math.round(d / 3600) + ' hours ago' : Math.round(d / 86400) + ' days ago'; };
+  const SD = { sub: 'creators', team: 'all', q: '' };
+  const SD_STATUS = { live: ['live', 'LIVE now'], reconnecting: ['warnp', 'Reconnecting'], error: ['bad', 'Error'], idle: ['', 'Idle'] };
+
+  function statdropUnlock(again) {
+    main.innerHTML = '<div class="head"><span class="icon">📊</span><div><h1>Unlock Statdrop once</h1><div class="muted small">Your master control for Statdrop</div></div></div>' +
+      '<div class="panel" style="max-width:600px"><p class="muted small">' + (again ? '<b class="warn">Statdrop stopped accepting the saved master key</b> (it was probably changed). ' : '') +
+      'Paste your Statdrop master key (your Statdrop admin code). This app checks it with Statdrop, then remembers it on this PC, locked to your Windows account. It is never shown or written to the activity log.</p>' +
+      '<label class="field">Statdrop master key<input id="sd-key" type="password" autocomplete="off" spellcheck="false"></label><div id="m" hidden></div><button class="btn" id="go">Unlock Statdrop</button></div>';
+    const goBtn = $('go');
+    $('sd-key').onkeydown = e => { if (e.key === 'Enter') goBtn.click(); };
+    $('sd-key').focus();
+    busy(goBtn, $('m'), async () => { await local('/local/statdrop/key', { json: { key: $('sd-key').value } }); render(); });
+  }
+
+  // A box that shows a sign-in link and key with Copy buttons.
+  function sdCreds(box, title, r, note) {
+    box.hidden = false; box.className = 'notice';
+    box.innerHTML = '<b>' + esc(title) + '</b>' + (note ? '<div class="small">' + esc(note) + '</div>' : '') +
+      (r.link || r.url ? '<div class="row" style="margin-top:.4rem"><span class="muted small" style="min-width:3.5rem">Link</span><code class="mono small" style="word-break:break-all;flex:1">' + esc(r.link || r.url) + '</code><button class="btn ghost sm" data-copy="' + esc(r.link || r.url) + '">Copy link</button></div>' : '') +
+      (r.key ? '<div class="row" style="margin-top:.3rem"><span class="muted small" style="min-width:3.5rem">Key</span><code class="mono small" style="flex:1">' + esc(r.key) + '</code><button class="btn ghost sm" data-copy="' + esc(r.key) + '">Copy key</button></div>' : '');
+    box.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { b.textContent = await copy(b.dataset.copy) ? 'Copied' : 'Copy failed'; });
+  }
+
+  async function statdropView() {
+    document.title = '4Leaf Admin · Statdrop';
+    const subs = [['creators', 'All creators'], ['managers', 'Managers'], ['health', 'Health & alerts'], ['settings', 'Master key']];
+    main.innerHTML = '<div class="head"><span class="icon">📊</span><div><h1>Statdrop</h1><div class="muted small">TikTok LIVE stats · your master control over every manager, team and creator</div></div>' +
+      '<div class="row" style="margin-left:auto"><button class="btn ghost sm" data-open="https://live.4leafsoftware.com/app/">Open Statdrop</button></div></div>' +
+      '<div class="subtabs">' + subs.map(([id, n]) => '<button data-sdsub="' + id + '"' + (id === SD.sub ? ' class="on"' : '') + '>' + esc(n) + '</button>').join('') + '</div>' +
+      '<div id="m" hidden></div><div id="sd-body"><p class="muted">Loading…</p></div>';
+    main.querySelectorAll('[data-sdsub]').forEach(b => b.onclick = () => { SD.sub = b.dataset.sdsub; statdropView().catch(e => { if (e instanceof Need) render(); else msg($('m'), e.message, true); }); });
+    await ({ creators: sdCreators, managers: sdManagers, health: sdHealth, settings: sdSettings }[SD.sub] || sdCreators)($('sd-body'), $('m'));
+  }
+
+  // ----- Managers -----
+  async function sdManagers(body, m) {
+    const r = await sd('GET', '/managers'), list = r.managers || [];
+    body.innerHTML = '<div class="panel"><h2>Add a manager</h2><p class="muted small">Each manager gets a private link. Send them the link: they open it on their phone and they\'re signed in. The key is the same sign-in, typed by hand on the Statdrop sign-in screen. A manager only sees and edits their own team.</p>' +
+      '<div class="row"><input id="mg-name" placeholder="Their name, e.g. Alice" maxlength="60" style="min-width:240px"><button class="btn" id="mg-add">Add manager</button></div><div id="mg-m" hidden></div></div>' +
+      '<div class="panel"><h2>Managers (' + list.length + ')</h2><div id="mg-out" hidden></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Sign-in</th><th class="num">Creators</th><th>Added</th><th></th></tr></thead><tbody>' +
+      (list.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td>' + (x.active ? '<span class="ok">On</span>' : '<span class="warn">Turned off</span>') + '</td><td class="num"><a href="#" data-mg-team="' + esc(x.id) + '">' + esc(x.creatorCount || 0) + '</a></td><td class="small">' + esc(sdTime(x.createdAt)) + '</td><td>' +
+        '<select data-mg="' + esc(x.id) + '"><option value="">Choose…</option><option value="link">Show their link and key</option><option value="rename">Rename</option>' +
+        (x.active ? '<option value="off">Turn off sign-in</option>' : '<option value="on">Turn sign-in back on</option>') + '<option value="reset">Reset link (if it leaked)…</option><option value="delete">Delete manager…</option></select></td></tr>').join('') ||
+        '<tr><td colspan="5" class="muted">No managers yet. Add one above.</td></tr>') + '</tbody></table></div></div>';
+    const reload = () => sdManagers(body, m).catch(e => { if (e instanceof Need) render(); else msg(m, e.message, true); });
+    busy($('mg-add'), $('mg-m'), async () => {
+      const name = $('mg-name').value.trim(); if (!name) throw new Error('Type the manager\'s name.');
+      const r = await sd('POST', '/managers', { name });
+      await reload();
+      sdCreds($('mg-out'), 'Manager ' + ((r.manager && r.manager.name) || name) + ' added. Send them the link.', r);
+    });
+    $('mg-name').onkeydown = e => { if (e.key === 'Enter') $('mg-add').click(); };
+    body.querySelectorAll('[data-mg-team]').forEach(a => a.onclick = e => { e.preventDefault(); SD.team = a.dataset.mgTeam; SD.sub = 'creators'; render(); });
+    body.querySelectorAll('[data-mg]').forEach(sel => sel.onchange = async () => {
+      const id = sel.dataset.mg, v = sel.value, x = list.find(y => String(y.id) === id); sel.value = '';
+      const out = $('mg-out');
+      try {
+        if (v === 'link') sdCreds(out, x.name + '\'s sign-in', await sd('GET', '/managers/' + id + '/link'));
+        if (v === 'rename') { const n = await askText('Rename ' + x.name, 'New name', x.name); if (n && n.trim() && n.trim() !== x.name) { await sd('PATCH', '/managers/' + id, { name: n.trim() }); await reload(); msg($('mg-out'), 'Renamed to ' + n.trim() + '.'); } }
+        if (v === 'off') { if (!await ask({ title: 'Turn off ' + x.name + '\'s sign-in?', text: 'They are signed out right away and can\'t sign in until you turn it back on. Their creators keep recording.', ok: 'Turn off', danger: true })) return; await sd('PATCH', '/managers/' + id, { active: false }); await reload(); msg($('mg-out'), x.name + ' can\'t sign in now.'); }
+        if (v === 'on') { await sd('PATCH', '/managers/' + id, { active: true }); await reload(); msg($('mg-out'), x.name + ' can sign in again with their link.'); }
+        if (v === 'reset') {
+          if (!await ask({ title: 'Reset ' + x.name + '\'s link?', text: 'Are you sure? Their current link and key stop working immediately. You\'ll get a new link to send them.', ok: 'Reset link', danger: true })) return;
+          const r = await sd('POST', '/managers/' + id + '/link'); sdCreds(out, 'New sign-in for ' + x.name + '. The old one no longer works.', r);
+        }
+        if (v === 'delete') {
+          const others = list.filter(y => String(y.id) !== id);
+          const where = await ask({ title: 'Delete manager ' + x.name + '?', text: 'Their ' + esc(x.creatorCount || 0) + ' creator(s) and all recorded stats are kept. Pick which team they move to:', ok: 'Next', label: 'Move their creators to',
+            select: [['', 'Me (no team)']].concat(others.map(y => [String(y.id), y.name + '\'s team'])) });
+          if (!where) return;
+          const to = where.value, toName = to ? (others.find(y => String(y.id) === to) || {}).name + '\'s team' : 'you (no team)';
+          if (!await ask({ title: 'Delete ' + x.name + '?', text: 'Their sign-in stops working. Their creators move to <b>' + esc(toName) + '</b>. No creators or stats are deleted.', ok: 'Delete manager', danger: true })) return;
+          await sd('DELETE', '/managers/' + id + (to ? '?moveTo=' + encodeURIComponent(to) : '')); await reload(); msg($('mg-out'), x.name + ' deleted. Their creators moved to ' + toName + '.');
+        }
+      } catch (e) { if (e instanceof Need) render(); else msg(out, e.message, true); }
+    });
+  }
+
+  // ----- All creators -----
+  async function sdCreators(body, m) {
+    const [cr, mg] = await Promise.all([sd('GET', '/creators'), sd('GET', '/managers')]);
+    const creators = cr.creators || [], managers = mg.managers || [], now = cr.now || Date.now() / 1000;
+    const teamOpts = sel => '<option value="none"' + (sel === 'none' ? ' selected' : '') + '>No team (mine)</option>' + managers.map(x => '<option value="' + esc(x.id) + '"' + (String(sel) === String(x.id) ? ' selected' : '') + '>' + esc(x.name) + '\'s team</option>').join('');
+    const counts = { live: 0, error: 0, reconnecting: 0 }; creators.forEach(c => { const s = c.recorder && c.recorder.status; if (counts[s] != null) counts[s]++; });
+    body.innerHTML = '<div class="panel"><h2>Add a creator</h2><p class="muted small">Type their TikTok @handle (with or without the @). Statdrop starts recording their LIVEs automatically. They don\'t need to sign in.</p>' +
+      '<div class="grid-3"><label class="field">@handle<input id="cr-h" placeholder="@name" autocomplete="off"></label><label class="field">Display name (optional)<input id="cr-dn"></label><label class="field">Team<select id="cr-team">' + teamOpts('none') + '</select></label></div>' +
+      '<button class="btn" id="cr-add">Add creator</button><div id="cr-m" hidden></div></div>' +
+      '<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Creators (' + creators.length + ')</h2><span class="small muted">' + counts.live + ' LIVE now · ' + counts.reconnecting + ' reconnecting · ' + (counts.error ? '<b class="bad">' + counts.error + ' with errors</b>' : '0 with errors') + '</span></div>' +
+      '<div class="row" style="margin:.6rem 0"><label class="field inline">Team<select id="cr-f"><option value="all">Every team</option>' + teamOpts(SD.team) + '</select></label><input id="cr-q" placeholder="Search @handle or name" value="' + esc(SD.q) + '" style="flex:1;min-width:200px"></div>' +
+      '<div id="cr-out" hidden></div><div class="table-wrap"><table><thead><tr><th>Creator</th><th>Team</th><th>Recording</th><th>Recorder</th><th class="num">Devices</th><th></th></tr></thead><tbody id="cr-rows"></tbody></table></div></div>';
+    const reload = () => sdCreators(body, m).catch(e => { if (e instanceof Need) render(); else msg(m, e.message, true); });
+    const draw = () => {
+      const q = SD.q.toLowerCase().replace(/^@/, '');
+      const list = creators.filter(c => (SD.team === 'all' || (SD.team === 'none' ? c.managerId == null : String(c.managerId) === String(SD.team))) && (!q || [c.handle, c.displayName].some(v => v && String(v).toLowerCase().includes(q))));
+      $('cr-rows').innerHTML = list.map(c => {
+        const rec = c.recorder || {}, [cls, label] = SD_STATUS[rec.status] || ['', rec.status || '—'];
+        return '<tr><td><b>@' + esc(c.handle) + '</b>' + (c.displayName ? '<div class="muted small">' + esc(c.displayName) + '</div>' : '') + '</td><td>' + (c.managerName ? esc(c.managerName) : '<span class="muted">No team</span>') + '</td>' +
+          '<td>' + (c.active ? '<span class="ok">On</span>' : '<span class="warn">Paused</span>') + '</td>' +
+          '<td><span class="pill ' + cls + '">' + esc(label) + '</span><div class="muted small">last event ' + esc(sdAgo(rec.last_event_at, now)) + '</div>' + (rec.last_error ? '<div class="bad small" title="' + esc(rec.last_error) + '">' + esc(String(rec.last_error).slice(0, 90)) + (rec.error_count ? ' (' + esc(rec.error_count) + '×)' : '') + '</div>' : '') + '</td>' +
+          '<td class="num">' + esc(Array.isArray(c.devices) ? c.devices.length : c.devices || 0) + '</td><td><select data-cr="' + esc(c.handle) + '"><option value="">Choose…</option><option value="stats">Show stats</option><option value="open">Open in Statdrop</option><option value="move">Move to another team…</option><option value="name">Change display name</option>' +
+          (c.active ? '<option value="pause">Pause recording</option>' : '<option value="resume">Resume recording</option>') + '<option value="link">Copy their private link</option><option value="relink">Reset their private link…</option><option value="notify">Send "report so far" notification…</option><option value="remove">Remove creator (deletes stats)…</option></select></td></tr>';
+      }).join('') || '<tr><td colspan="6" class="muted">' + (creators.length ? 'No creators match.' : 'No creators yet. Add one above.') + '</td></tr>';
+    };
+    draw();
+    $('cr-f').onchange = () => { SD.team = $('cr-f').value; draw(); };
+    $('cr-q').oninput = () => { SD.q = $('cr-q').value.trim(); draw(); };
+    busy($('cr-add'), $('cr-m'), async () => {
+      const handle = sdHandle($('cr-h').value); if (!handle) throw new Error('Type their TikTok @handle.');
+      const t = $('cr-team').value, payload = { handle };
+      if ($('cr-dn').value.trim()) payload.displayName = $('cr-dn').value.trim();
+      if (t !== 'none') payload.managerId = Number(t);
+      const r = await sd('POST', '/creators', payload);
+      await reload(); sdCreds($('cr-out'), '@' + (r.handle || handle) + ' added. Statdrop records their LIVEs from now on.', { link: r.link }, 'This is their private stats link, if you want to send it to them.');
+    });
+    $('cr-rows').addEventListener('change', async e => {
+      const sel = e.target.closest('[data-cr]'); if (!sel) return;
+      const h = sel.dataset.cr, v = sel.value, c = creators.find(x => x.handle === h), out = $('cr-out'), p = '/creators/' + encodeURIComponent(h); sel.value = '';
+      try {
+        if (v === 'open') open('https://live.4leafsoftware.com/app/#/c/' + encodeURIComponent(h));
+        if (v === 'stats') await sdStats(h);
+        if (v === 'move') {
+          const r = await ask({ title: 'Move @' + h + ' to another team', text: 'Their stats move with them. The old team\'s manager stops seeing them.', ok: 'Move', label: 'Team', select: [['none', 'No team (mine)']].concat(managers.map(x => [String(x.id), x.name + '\'s team'])), value: c.managerId == null ? 'none' : String(c.managerId) });
+          if (!r) return; await sd('PATCH', p, { managerId: r.value === 'none' ? null : Number(r.value) }); await reload(); msg($('cr-out'), '@' + h + ' moved.');
+        }
+        if (v === 'name') { const n = await askText('Display name for @' + h, 'Display name', c.displayName || ''); if (n != null) { await sd('PATCH', p, { displayName: n.trim() }); await reload(); msg($('cr-out'), 'Saved.'); } }
+        if (v === 'pause') { await sd('POST', p + '/pause'); await reload(); msg($('cr-out'), 'Recording paused for @' + h + '. Their stats are kept. Choose Resume to start again.'); }
+        if (v === 'resume') { await sd('POST', p + '/resume'); await reload(); msg($('cr-out'), 'Recording resumed for @' + h + '.'); }
+        if (v === 'link') { const r = await sd('GET', p + '/link'); sdCreds(out, '@' + h + '\'s private stats link', { link: r.url || r.link }); }
+        if (v === 'relink') {
+          if (!await ask({ title: 'Reset @' + h + '\'s private link?', text: 'The old link stops working right away. Anyone you sent it to needs the new one.', ok: 'Reset link', danger: true })) return;
+          const r = await sd('POST', p + '/link'); sdCreds(out, 'New private link for @' + h + '. The old one no longer works.', { link: r.url || r.link });
+        }
+        if (v === 'notify') {
+          if (!await ask({ title: 'Send @' + h + ' their report so far?', text: 'Sends the "report so far" push notification to their devices now.', ok: 'Send' })) return;
+          await sd('POST', p + '/notify'); msg($('cr-out'), 'Notification sent to @' + h + '.');
+        }
+        if (v === 'remove') {
+          if (!await ask({ title: 'Remove @' + h + ' and delete their stats?', text: '<b class="bad">This permanently deletes every LIVE recorded for @' + esc(h) + '.</b> It can\'t be undone.<br><br>Only want recording to stop? Cancel and choose <b>Pause recording</b> instead: it keeps their stats.', ok: 'Remove and delete stats', danger: true, type: h })) return;
+          await sd('DELETE', p); await reload(); msg($('cr-out'), '@' + h + ' removed.');
+        }
+      } catch (err) { if (err instanceof Need) render(); else msg(out, err.message, true); }
+    });
+  }
+
+  // Shows a creator's report and past periods in a box (their exact layout comes from Statdrop).
+  async function sdStats(h) {
+    const [rep, hist] = await Promise.allSettled([sd('GET', '/creators/' + encodeURIComponent(h) + '/report'), sd('GET', '/creators/' + encodeURIComponent(h) + '/history')]);
+    const label = k => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+    const val = (k, v) => /(^|_)(at|ts|start|end|from|to)$|At$|Start$|End$/.test(k) && typeof v === 'number' && v > 1e9 && v < 1e10 ? sdTime(v) : typeof v === 'number' ? v.toLocaleString('en-US') : String(v);
+    const table = o => '<table class="kv"><tbody>' + Object.entries(o).filter(([, v]) => v == null || typeof v !== 'object').map(([k, v]) => '<tr><td>' + esc(label(k)) + '</td><td>' + esc(v == null ? '—' : val(k, v)) + '</td></tr>').join('') + '</tbody></table>';
+    const nested = o => Object.entries(o).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => '<details><summary class="small">' + esc(label(k)) + '</summary><pre class="small">' + esc(JSON.stringify(v, null, 2).slice(0, 6000)) + '</pre></details>').join('');
+    const part = (title, r) => r.status === 'rejected' ? '<h3>' + title + '</h3><div class="notice err">' + esc(r.reason.message) + '</div>' :
+      '<h3>' + title + '</h3>' + (Array.isArray(r.value) ? '<pre class="small">' + esc(JSON.stringify(r.value, null, 2).slice(0, 6000)) + '</pre>' : table(r.value) + nested(r.value));
+    const box = document.createElement('div');
+    box.className = 'modal-back';
+    box.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="width:min(760px,94vw);max-height:88vh;overflow:auto"><h2>@' + esc(h) + ' stats</h2>' + part('This period', rep) + part('Past periods', hist) +
+      '<div class="row" style="justify-content:flex-end;margin-top:.8rem"><button class="btn ghost" id="st-open" type="button">Open in Statdrop</button><button class="btn" id="st-close" type="button">Close</button></div></div>';
+    document.body.appendChild(box);
+    const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', key);
+    box.onclick = e => { if (e.target === box) close(); };
+    box.querySelector('#st-close').onclick = close;
+    box.querySelector('#st-open').onclick = () => open('https://live.4leafsoftware.com/app/#/c/' + encodeURIComponent(h));
+  }
+
+  // ----- Health & alerts -----
+  async function sdHealth(body) {
+    const [st, al] = await Promise.all([sd('GET', '/status'), sd('GET', '/alerts')]);
+    const now = st.now || Date.now() / 1000, w = st.watcher || {}, online = w.seenAt && now - w.seenAt < 360;
+    const yes = b => b ? '<span class="ok">Yes</span>' : '<span class="bad">No</span>';
+    const mb = n => n ? (n / 1048576).toFixed(1) + ' MB' : '—';
+    const alerts = (al.alerts || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    body.innerHTML = '<div class="panel"><h2>Recorder health</h2><div class="cards">' +
+      card('Free listener', online ? '<span class="ok">Online</span>' : '<span class="bad">Offline</span>', 'Last seen ' + esc(sdAgo(w.seenAt, now))) +
+      card('Watching', esc((w.watching != null ? w.watching : '—') + (w.capacity ? ' of ' + w.capacity : '')), w.overflow ? '<span class="warn">' + esc(w.overflow) + ' waiting (over capacity)</span>' : 'None waiting') +
+      card('Last heartbeat', esc(sdAgo(st.lastHeartbeat, now)), esc(sdTime(st.lastHeartbeat))) +
+      card('Database', esc(mb(st.dbSizeBytes)), esc((st.rows != null ? Number(st.rows).toLocaleString('en-US') : '—') + ' rows')) + '</div>' +
+      '<table class="kv" style="margin-top:.6rem"><tbody><tr><td>Paid backup recorder (Euler) set up</td><td>' + yes(st.eulerConfigured) + '</td></tr><tr><td>Push notifications set up</td><td>' + yes(st.pushConfigured) + '</td></tr><tr><td>Checked</td><td>' + esc(sdTime(now)) + '</td></tr></tbody></table>' +
+      '<div class="row" style="margin-top:.6rem"><button class="btn ghost sm" id="sd-refresh">Refresh</button><button class="btn ghost sm" id="sd-listener">Check the listener\'s own health page</button></div><div id="sd-l" hidden></div></div>' +
+      '<div class="panel"><h2>Alerts (' + alerts.length + ')</h2><div class="table-wrap"><table><thead><tr><th>When</th><th>Level</th><th>What</th><th>Details</th></tr></thead><tbody>' +
+      (alerts.map(a => '<tr><td class="small">' + esc(sdTime(a.ts)) + '</td><td><span class="pill ' + (/err|crit|bad/i.test(a.level) ? 'bad' : /warn/i.test(a.level) ? 'warnp' : '') + '">' + esc(a.level || 'info') + '</span></td><td><b>' + esc(a.title) + '</b></td><td class="small">' + esc(a.detail || '') + '</td></tr>').join('') || '<tr><td colspan="4" class="muted">No alerts. All good.</td></tr>') +
+      '</tbody></table></div></div>';
+    $('sd-refresh').onclick = () => { SD.sub = 'health'; render(); };
+    busy($('sd-listener'), $('sd-l'), async () => {
+      msg($('sd-l'), 'Asking the listener (it can take up to 30 seconds to wake up)…');
+      const r = await local('/local/statdrop/listener');
+      $('sd-l').className = 'notice'; $('sd-l').innerHTML = 'The listener answered ' + esc(r.status) + ':<pre class="small">' + esc(JSON.stringify(r.health, null, 2).slice(0, 3000)) + '</pre>';
+    });
+  }
+
+  // ----- Master key -----
+  async function sdSettings(body) {
+    const me = await sd('GET', '/me');
+    body.innerHTML = '<div class="panel" style="max-width:640px"><h2>Statdrop master key</h2><p class="muted small">Saved on this PC, encrypted for your Windows account. Statdrop says this key is: <b>' + esc(me.role || 'unknown') + '</b>. The key itself is never shown.</p>' +
+      '<label class="field">New master key<input id="sd-new" type="password" autocomplete="off" spellcheck="false"></label><div id="sd-km" hidden></div>' +
+      '<div class="row"><button class="btn" id="sd-change">Change master key</button><button class="link" id="sd-forget" type="button">Forget the key on this PC</button></div></div>';
+    busy($('sd-change'), $('sd-km'), async () => {
+      if (!$('sd-new').value.trim()) throw new Error('Paste the new master key first.');
+      await local('/local/statdrop/key', { json: { key: $('sd-new').value } }); $('sd-new').value = ''; msg($('sd-km'), 'Saved. Statdrop accepted the new key.');
+    });
+    $('sd-forget').onclick = async () => { if (!await ask({ title: 'Forget the Statdrop master key?', text: 'This PC forgets it. You\'ll paste it again next time you open Statdrop here. Statdrop itself is not changed.', ok: 'Forget it' })) return; await local('/local/forget', { json: { what: 'statdrop' } }); render(); };
   }
 
   // ---------- Tax & Compliance ----------
@@ -1101,7 +1314,7 @@
     };
   }
 
-  const VIEWS = { home: homeView, customers: customersView, payments: paymentsView, prices: pricesView, free: freeView, activity: activityView, livestats: livestatsView, taxes: taxesView, ringside: ringsideView };
+  const VIEWS = { home: homeView, customers: customersView, payments: paymentsView, prices: pricesView, free: freeView, activity: activityView, livestats: livestatsView, taxes: taxesView, ringside: ringsideView, statdrop: statdropView };
 
   $('refresh').onclick = () => { for (const k of Object.keys(CACHE)) delete CACHE[k]; STATUS = null; render(); };
   // Coming back to the window after a while: reload the page's data so it isn't stale.

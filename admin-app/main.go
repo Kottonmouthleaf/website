@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	appVersion = "1.3.3"
+	appVersion = "1.4.0"
 	userAgent  = "4LeafAdmin/" + appVersion
 )
 
@@ -69,6 +69,8 @@ type Settings struct {
 	// Ringside (1.3.2): its own master key, the Cloudflare secret RINGSIDE_ADMIN_PASSWORD
 	// (DPAPI-encrypted). Never the store's password.
 	RingsideKey string `json:"ringsideKey,omitempty"`
+	// Statdrop (1.4.0): its master key (the Statdrop admin code), DPAPI-encrypted.
+	StatdropKey string `json:"statdropKey,omitempty"`
 }
 
 func settingsPath() string {
@@ -635,7 +637,7 @@ func handleRingsideKey(w http.ResponseWriter, r *http.Request) {
 func handleState(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	defer mu.Unlock()
-	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "livestats": settings.LiveStatsURL != "", "ringside": settings.RingsideKey != "", "livestatsUrl": settings.LiveStatsURL, "version": appVersion})
+	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "livestats": settings.LiveStatsURL != "", "ringside": settings.RingsideKey != "", "statdrop": settings.StatdropKey != "", "livestatsUrl": settings.LiveStatsURL, "version": appVersion})
 }
 func handleForget(w http.ResponseWriter, r *http.Request) {
 	var in struct{ What string }
@@ -652,6 +654,9 @@ func handleForget(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.What == "ringside" || in.What == "all" {
 		settings.RingsideKey = ""
+	}
+	if in.What == "statdrop" || in.What == "all" {
+		settings.StatdropKey = ""
 	}
 	saveSettings()
 	mu.Unlock()
@@ -741,6 +746,9 @@ func main() {
 	api("/local/safety", "GET", handleSafety)
 	api("/local/livestats/setup", "POST", handleLiveStatsSetup)
 	api("/local/livestats/call", "POST", handleLiveStatsCall)
+	api("/local/statdrop/key", "POST", handleStatdropKey)
+	api("/local/statdrop/call", "POST", handleStatdropCall)
+	api("/local/statdrop/listener", "GET", handleStatdropListener)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// The window opens /?s=<secret> once; a cookie lets it reload after that.
 		if s := r.URL.Query().Get("s"); s != "" {

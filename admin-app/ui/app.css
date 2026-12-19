@@ -101,3 +101,4 @@ label.field.inline { flex-direction: row; align-items: center; gap: .4rem; margi
 button[data-tip], a[data-tip] { cursor: pointer; }
 .tip { position: fixed; z-index: 100; background: #f2fbf5; color: #0b1d12; border-radius: 8px; padding: .45rem .65rem; font-size: .85rem; line-height: 1.35; box-shadow: 0 6px 24px rgba(0,0,0,.5); pointer-events: none; }
 @media print { .explain, .tip { display: none !important; } }
+.pill.bad { color: var(--bad); border-color: #6b2a2a; } .pill.warnp { color: var(--warn); border-color: #5a4a20; }
