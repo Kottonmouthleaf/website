@@ -26,11 +26,14 @@
 //   video       (optional) a short intro video shown on the card, e.g.
 //                 { src: 'assets/videos/x.mp4', poster: 'assets/videos/x.jpg', length: '1:24', tall: true }
 //                 tall = a phone-shaped (vertical) video
-//   patchNotes  (optional) gives it a Patch Notes tab:
-//                 releasesRepo  GitHub repo whose releases are the notes (automatic)
-//                 file          patch-notes/<id>.md in this website (written by hand)
+//   patchNotes  EVERY product gets a Patch Notes tab automatically, even while it's in
+//               development. Its hand-written notes live in patch-notes/<id>.md (make that
+//               file when you add a product). Optional extras:
+//                 releasesRepo  GitHub repo whose releases are also shown as notes (automatic)
+//                 file          use a different notes file
 //                 platforms     true = Windows / Android / iOS sub-tabs
 //                 noDownloads   true = never show download buttons on the notes
+//               patchNotes: false hides a product from the Patch Notes page.
 window.PRODUCTS = [
   {
     id: 'leafious',
