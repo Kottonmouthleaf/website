@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	appVersion = "1.4.0"
+	appVersion = "1.4.1"
 	userAgent  = "4LeafAdmin/" + appVersion
 )
 
@@ -705,6 +705,19 @@ func main() {
 		site = v
 	}
 	loadSettings()
+	if os.Getenv("FOURLEAF_ADMIN_NOWINDOW") == "" { // one copy at a time (not in tests)
+		if !singleInstance() {
+			return
+		}
+		defer clearRunning()
+		go func() {
+			time.Sleep(4 * time.Second) // let the copies just closed let go of their files
+			if gone := removeExtraCopies(); len(gone) > 0 {
+				b, _ := json.Marshal(map[string]any{"files": strings.Join(gone, "; ")})
+				logActivity("4Leaf Admin", "removed extra copies", b, 200, nil)
+			}
+		}()
+	}
 	cleanupOldExe()
 	go checkUpdate(false)
 	b := make([]byte, 24)
