@@ -39,7 +39,7 @@ path still goes to the store's catch-all `functions/api/[[path]].js`, exactly as
 | `SUPABASE_URL` | ✅ | `https://<project-ref>.supabase.co` |
 | `SUPABASE_ANON_KEY` | ✅ | Supabase `anon` public key |
 | `SUPABASE_SERVICE_ROLE_KEY` | ✅ (secret) | Supabase `service_role` key. Never put it in the browser. |
-| `RINGSIDE_ADMIN_PASSWORD` | no longer used | The owner signs in with the store's `ADMIN_PASSWORD` from the 4Leaf Admin app (the only place to make access codes). |
+| `RINGSIDE_ADMIN_PASSWORD` | ✅ (secret) | Ringside's own master key. Only the 4Leaf Admin app (1.3.2+) uses it, to make access codes and run Ringside. Never the store's `ADMIN_PASSWORD`. |
 | `CRON_SECRET` | ✅ (secret) | A long random string, e.g. `openssl rand -hex 32`. It must match the GitHub secret. |
 | `GH_DISPATCH_TOKEN` | recommended (secret) | Fine-grained GitHub token for `kottonmouthleaf/website` with **Actions: Read and write**. It lets the server start the score watcher only when a battle is due. |
 | `GH_REPO` | recommended | `kottonmouthleaf/website` |
@@ -61,7 +61,7 @@ Redeploy after saving, because Pages only reads variables at deploy time.
 
 - **Your command center** makes and controls codes by calling
   `POST https://4leafsoftware.com/api/ringside/admin` with the header
-  `X-4Leaf-Owner-Password: <ADMIN_PASSWORD>` and one of these JSON bodies:
+  `X-Ringside-Master-Key: <RINGSIDE_ADMIN_PASSWORD>` and one of these JSON bodies:
   - `{"action":"create_code","label":"Mod - Jess"}` returns `{"code":"RS-XXXX-XXXX-XXXX", "id": ...}`.
     The full code is shown only this once. Only its hash is stored.
   - `{"action":"list_codes"}` returns each code's label, last 4 characters, on/off, and last used.
@@ -70,15 +70,14 @@ Redeploy after saving, because Pages only reads variables at deploy time.
 - **The person with a code** opens `/ringside/admin` and enters it once. The device stays
   signed in with no further prompts until you turn that code off or remove it. After that,
   the next action signs them out.
-- You can also open `/ringside/admin`, choose *Owner: use master key* and manage codes there
-  in the **Access Codes** section.
+- The `/ringside/admin` web page is for agency owners only. It has no owner or master-key sign-in.
 
 Example call:
 
 ```js
 await fetch('https://4leafsoftware.com/api/ringside/admin', {
   method: 'POST',
-  headers: { 'content-type': 'application/json', 'x-ringside-admin-key': MASTER_KEY },
+  headers: { 'content-type': 'application/json', 'x-ringside-master-key': MASTER_KEY },
   body: JSON.stringify({ action: 'create_code', label: 'Mod - Jess' }),
 }).then((r) => r.json()); // → { ok: true, code: 'RS-…', id: '…' }
 ```

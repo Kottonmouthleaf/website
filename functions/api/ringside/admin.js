@@ -1,14 +1,15 @@
 // POST /api/ringside/admin   { action: "...", ... }
 //
-// Ringside's own admin API. It has nothing to do with the store's admin or
-// its ADMIN_PASSWORD.
+// Ringside's own admin API. It has nothing to do with the store's admin and
+// never reads the store's ADMIN_PASSWORD.
 //
 // Ways in:
-//   X-4Leaf-Owner-Password: <ADMIN_PASSWORD>           the owner's one password (4Leaf Admin app)
-//   X-Ringside-Admin-Code: <access code>               a code the command center generated
+//   X-Ringside-Master-Key: <RINGSIDE_ADMIN_PASSWORD>   only the owner's 4Leaf Admin app sends this
+//   X-Ringside-Admin-Code: <access code>               an agency owner's code, made in that app
 //
-// A code keeps working (and the person stays signed in) until the owner
-// turns it off or removes it. Only the owner (4Leaf Admin app) can manage codes.
+// The /ringside/admin web page only signs in with access codes; it has no
+// owner option. A code keeps working (and the person stays signed in) until
+// the owner turns it off or removes it. Only the owner (4Leaf Admin app) can manage codes.
 // Each code belongs to ONE agency and can only see and manage that agency's
 // roster (AGENCY_ACTIONS). Everything else is owner-only.
 
@@ -21,9 +22,6 @@ const AGENCY_ACTIONS = new Set(['login', 'agency_overview', 'agency_review_membe
 
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.ADMIN_PASSWORD) {
-      fail(500, 'MISSING_ENV', 'Set ADMIN_PASSWORD in Cloudflare to turn on the Ringside admin.');
-    }
     const db = supabase(env, { service: true });
     const who = await authenticate(request, env, db);
     const body = await readJson(request);
@@ -51,11 +49,16 @@ async function slow() {
 }
 
 async function authenticate(request, env, db) {
-  const owner = request.headers.get('x-4leaf-owner-password') || '';
-  if (owner) {
-    if (env.ADMIN_PASSWORD && timingSafeEqual(owner, env.ADMIN_PASSWORD)) return { kind: 'master', label: 'owner' };
+  const master = request.headers.get('x-ringside-master-key') || '';
+  if (master) {
+    if (!env.RINGSIDE_ADMIN_PASSWORD) fail(500, 'MISSING_ENV', 'Set RINGSIDE_ADMIN_PASSWORD in Cloudflare.');
+    if (timingSafeEqual(master, env.RINGSIDE_ADMIN_PASSWORD)) return { kind: 'master', label: 'owner' };
     await slow();
-    fail(401, 'BAD_PASSWORD', 'Wrong owner password.');
+    fail(401, 'BAD_MASTER_KEY', 'Wrong Ringside master key.');
+  }
+  if (request.headers.get('x-4leaf-owner-password')) {
+    // Older 4Leaf Admin app (1.3.1 and before). 403, not 401, so it doesn't forget the store sign-in.
+    fail(403, 'UPDATE_APP', 'Update 4Leaf Admin to 1.3.2: Ringside now uses its own master key.');
   }
   const code = normCode(request.headers.get('x-ringside-admin-code'));
   if (code) {
