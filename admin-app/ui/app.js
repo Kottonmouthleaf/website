@@ -652,7 +652,7 @@
       '<button class="btn" id="cr-add">Add creator</button><div id="cr-m" hidden></div></div>' +
       '<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Creators (' + creators.length + ')</h2><span class="small muted">' + counts.live + ' LIVE now · ' + counts.reconnecting + ' reconnecting · ' + (counts.error ? '<b class="bad">' + counts.error + ' with errors</b>' : '0 with errors') + '</span></div>' +
       '<div class="row" style="margin:.6rem 0"><label class="field inline">Team<select id="cr-f"><option value="all">Every team</option>' + teamOpts(SD.team) + '</select></label><input id="cr-q" placeholder="Search @handle or name" value="' + esc(SD.q) + '" style="flex:1;min-width:200px"></div>' +
-      '<div id="cr-out" hidden></div><div class="table-wrap"><table><thead><tr><th>Creator</th><th>Team</th><th>Recording</th><th>Recorder</th><th class="num">Devices</th><th></th></tr></thead><tbody id="cr-rows"></tbody></table></div></div>';
+      '<div id="cr-out" hidden></div><div class="table-wrap"><table><thead><tr><th>Creator</th><th>Team</th><th>Recording</th><th>Recorder</th><th class="num" title="Phones or computers that turned on Statdrop notifications for this creator. Opening the link alone doesn&#39;t count.">🔔 Alerts on</th><th></th></tr></thead><tbody id="cr-rows"></tbody></table></div></div>';
     const reload = () => sdCreators(body, m).catch(e => { if (e instanceof Need) render(); else msg(m, e.message, true); });
     const draw = () => {
       const q = SD.q.toLowerCase().replace(/^@/, '');

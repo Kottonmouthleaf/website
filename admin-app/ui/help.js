@@ -123,6 +123,7 @@
         ['All creators', 'Every creator on every team. Filter by team or search. "Recorder" shows if Statdrop is recording them right now: LIVE now, Reconnecting, Error (the red text says why) or Idle (not live).'],
         ['Add creator', 'Starts recording a TikTok @handle. Pick a team, or "No team" to keep them under you.'],
         ['Choose… (creator)', 'Show stats, open them in Statdrop, move them to another team, change their display name, pause or resume recording, copy or reset their private link, or remove them.'],
+        ['🔔 Alerts on', 'How many phones (or computers) turned on Statdrop notifications for that creator. Just opening the link doesn\'t count: they have to tap "Turn on notifications" in Statdrop and allow it. On iPhone that only works after "Add to Home Screen" and opening Statdrop from the Home Screen. Push stats only reaches these devices.'],
         ['Pause recording', 'Stops recording but keeps all their stats. Use this instead of Remove if you might want them back.'],
         ['Remove creator', 'Careful: permanently deletes every LIVE recorded for that creator. You must type their handle to confirm. This is the only thing in Statdrop control that deletes data.'],
         ['Managers', 'People who run a team. Each one has a private link: they open it on their phone and they\'re signed in, and they only see their own team. The key is the same sign-in, typed by hand.'],
