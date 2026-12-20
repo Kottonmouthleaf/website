@@ -14,7 +14,9 @@
 
   async function local(path, opts = {}) {
     const headers = Object.assign({ 'X-4Leaf': window.LOCAL_SECRET }, opts.json !== undefined ? { 'Content-Type': 'application/json' } : {}, opts.headers || {});
-    const r = await fetch(path, { method: opts.method || (opts.json !== undefined || opts.body ? 'POST' : 'GET'), headers, body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body });
+    let r;
+    try { r = await fetch(path, { method: opts.method || (opts.json !== undefined || opts.body ? 'POST' : 'GET'), headers, body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body }); }
+    catch { throw new Error('4Leaf Admin stopped running in the background, so this window can\'t load anything. Close this window and open 4Leaf Admin again from its desktop icon.'); }
     if (opts.raw && r.ok) return r;
     const j = await r.json().catch(() => ({}));
     if (r.status === 401 && ['needlogin', 'needkey', 'needringside', 'needstatdrop'].includes(j.error)) throw new Need(j.error);
@@ -1352,6 +1354,8 @@
     await local('/local/forget', { json: { what: 'all' } }); render();
   };
   setInterval(() => local('/local/ping').catch(() => {}), 20000);
+  // Check in as soon as the window is looked at again, too.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) local('/local/ping').catch(() => {}); });
 
   // ---------- automatic updates ----------
   // Asks the 4Leaf store (owner sign-in only) for a newer 4Leaf Admin at start and every 3 hours;

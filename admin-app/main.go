@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	appVersion = "1.4.2"
+	appVersion = "1.4.3"
 	userAgent  = "4LeafAdmin/" + appVersion
 )
 
@@ -798,19 +798,21 @@ func main() {
 		select {}
 	}
 	started := time.Now()
-	done := openWindow(addr)
-	// Quit when the window closes, or when the page stops checking in. (If the browser
-	// handed the window to one that was already open, it exits at once: then only the
-	// check-ins count.)
+	done, own := openWindow(addr)
+	// Quit when our own window closes. Only when there is no window of our own (the browser
+	// handed it to one that was already open, or the normal browser was used) do the page's
+	// check-ins decide. (1.4.3: before, a minimized or covered window could pause its timers
+	// for over 2 minutes, this program quit behind it, and every tab then said "Failed to
+	// fetch" until the app was restarted.)
 	for {
 		select {
 		case <-done:
 			if time.Since(started) > 10*time.Second {
 				return
 			}
-			done = nil
+			done, own = nil, false
 		case <-time.After(15 * time.Second):
-			if time.Since(lastPing) > 2*time.Minute {
+			if !own && time.Since(lastPing) > 2*time.Minute {
 				return
 			}
 		}
@@ -818,23 +820,26 @@ func main() {
 }
 
 // openWindow opens the panel in its own Edge (or Chrome) app window with its own
-// profile, so closing the window closes the app.
-func openWindow(addr string) <-chan struct{} {
-	done := make(chan struct{})
+// profile, so closing the window closes the app. own is false when no such window could
+// be started and the normal browser was used instead.
+func openWindow(addr string) (done <-chan struct{}, own bool) {
+	closed := make(chan struct{})
 	dir, _ := os.UserConfigDir()
 	profile := filepath.Join(dir, "4Leaf Admin", "window")
 	for _, exe := range browserPaths() {
 		if _, err := os.Stat(exe); err != nil {
 			continue
 		}
-		cmd := exec.Command(exe, "--app="+addr, "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "--window-size=1280,860", "--disable-features=Translate")
+		cmd := exec.Command(exe, "--app="+addr, "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "--window-size=1280,860", "--disable-features=Translate",
+			// Keep the page's timers running when the window is minimized or covered.
+			"--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows")
 		if err := cmd.Start(); err == nil {
-			go func() { cmd.Wait(); close(done) }()
-			return done
+			go func() { cmd.Wait(); close(closed) }()
+			return closed, true
 		}
 	}
 	openBrowser(addr) // last resort: the normal browser; the heartbeat ends the app
-	return done
+	return closed, false
 }
 
 var errNoDPAPI = errors.New("not on Windows")

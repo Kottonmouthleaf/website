@@ -4,6 +4,14 @@ One window that controls every 4Leaf program: a tab per program (built from the
 website's `products.js`, so new products show up by themselves), plus Home, Find a customer,
 LIVE Stats, PayPal, Prices, Free access, Taxes and the Activity log.
 
+New in 1.4.3:
+- Fixed: after the window sat minimized or covered for a while, Statdrop, Ringside and every
+  other tab said "Failed to fetch" and Try again did nothing until the app was restarted.
+  Edge slowed the page's 20-second check-ins, and the program behind the window quit after
+  2 minutes without one. Now it quits only when its own window closes, and the window is
+  started with Edge's background throttling turned off. If the program ever does stop, the
+  page says to reopen the app instead of "Failed to fetch".
+
 New in 1.3.0:
 - **Home**: what needs you (PayPal problems, tax deadlines, disputes, Ringside applications,
   keys or passwords left on the Desktop) and this month's numbers.
