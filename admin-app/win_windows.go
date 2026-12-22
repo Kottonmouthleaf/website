@@ -82,3 +82,26 @@ func showError(msg string) {
 	m, _ := syscall.UTF16PtrFromString(msg)
 	pMsgBox.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
 }
+
+// processAlive reports whether a process with this id is running.
+func processAlive(pid int) bool {
+	h, err := syscall.OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, uint32(pid))
+	if err != nil {
+		return false
+	}
+	defer syscall.CloseHandle(h)
+	var code uint32
+	return syscall.GetExitCodeProcess(h, &code) == nil && code == 259 /* STILL_ACTIVE */
+}
+
+// closeOtherCopies stops every other 4Leaf Admin (Go build, any file name) and the
+// Edge/Chrome window profile they share, so only this one is left on screen.
+// The separate older Flutter app in "Admin Program" is left alone.
+func closeOtherCopies() {
+	script := `$me = ` + pidString() + `; Get-CimInstance Win32_Process | Where-Object { ` +
+		`($_.Name -like '4Leaf Admin*.exe' -and $_.ProcessId -ne $me -and $_.ExecutablePath -notlike '*\Admin Program\*') -or ` +
+		`($_.CommandLine -like '*4Leaf Admin\window*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000 /* CREATE_NO_WINDOW */}
+	cmd.Run()
+}

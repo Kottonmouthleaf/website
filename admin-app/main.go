@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	appVersion = "1.3.2"
+	appVersion = "1.4.3"
 	userAgent  = "4LeafAdmin/" + appVersion
 )
 
@@ -69,6 +69,8 @@ type Settings struct {
 	// Ringside (1.3.2): its own master key, the Cloudflare secret RINGSIDE_ADMIN_PASSWORD
 	// (DPAPI-encrypted). Never the store's password.
 	RingsideKey string `json:"ringsideKey,omitempty"`
+	// Statdrop (1.4.0): its master key (the Statdrop admin code), DPAPI-encrypted.
+	StatdropKey string `json:"statdropKey,omitempty"`
 }
 
 func settingsPath() string {
@@ -635,7 +637,7 @@ func handleRingsideKey(w http.ResponseWriter, r *http.Request) {
 func handleState(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	defer mu.Unlock()
-	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "livestats": settings.LiveStatsURL != "", "ringside": settings.RingsideKey != "", "livestatsUrl": settings.LiveStatsURL, "version": appVersion})
+	writeJSON(w, 200, map[string]any{"store": settings.StorePassword != "", "leafious": ownerKey != nil, "livestats": settings.LiveStatsURL != "", "ringside": settings.RingsideKey != "", "statdrop": settings.StatdropKey != "", "livestatsUrl": settings.LiveStatsURL, "version": appVersion})
 }
 func handleForget(w http.ResponseWriter, r *http.Request) {
 	var in struct{ What string }
@@ -652,6 +654,9 @@ func handleForget(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.What == "ringside" || in.What == "all" {
 		settings.RingsideKey = ""
+	}
+	if in.What == "statdrop" || in.What == "all" {
+		settings.StatdropKey = ""
 	}
 	saveSettings()
 	mu.Unlock()
@@ -700,6 +705,19 @@ func main() {
 		site = v
 	}
 	loadSettings()
+	if os.Getenv("FOURLEAF_ADMIN_NOWINDOW") == "" { // one copy at a time (not in tests)
+		if !singleInstance() {
+			return
+		}
+		defer clearRunning()
+		go func() {
+			time.Sleep(4 * time.Second) // let the copies just closed let go of their files
+			if gone := removeExtraCopies(); len(gone) > 0 {
+				b, _ := json.Marshal(map[string]any{"files": strings.Join(gone, "; ")})
+				logActivity("4Leaf Admin", "removed extra copies", b, 200, nil)
+			}
+		}()
+	}
 	cleanupOldExe()
 	go checkUpdate(false)
 	b := make([]byte, 24)
@@ -741,6 +759,9 @@ func main() {
 	api("/local/safety", "GET", handleSafety)
 	api("/local/livestats/setup", "POST", handleLiveStatsSetup)
 	api("/local/livestats/call", "POST", handleLiveStatsCall)
+	api("/local/statdrop/key", "POST", handleStatdropKey)
+	api("/local/statdrop/call", "POST", handleStatdropCall)
+	api("/local/statdrop/listener", "GET", handleStatdropListener)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// The window opens /?s=<secret> once; a cookie lets it reload after that.
 		if s := r.URL.Query().Get("s"); s != "" {
@@ -777,19 +798,21 @@ func main() {
 		select {}
 	}
 	started := time.Now()
-	done := openWindow(addr)
-	// Quit when the window closes, or when the page stops checking in. (If the browser
-	// handed the window to one that was already open, it exits at once: then only the
-	// check-ins count.)
+	done, own := openWindow(addr)
+	// Quit when our own window closes. Only when there is no window of our own (the browser
+	// handed it to one that was already open, or the normal browser was used) do the page's
+	// check-ins decide. (1.4.3: before, a minimized or covered window could pause its timers
+	// for over 2 minutes, this program quit behind it, and every tab then said "Failed to
+	// fetch" until the app was restarted.)
 	for {
 		select {
 		case <-done:
 			if time.Since(started) > 10*time.Second {
 				return
 			}
-			done = nil
+			done, own = nil, false
 		case <-time.After(15 * time.Second):
-			if time.Since(lastPing) > 2*time.Minute {
+			if !own && time.Since(lastPing) > 2*time.Minute {
 				return
 			}
 		}
@@ -797,23 +820,26 @@ func main() {
 }
 
 // openWindow opens the panel in its own Edge (or Chrome) app window with its own
-// profile, so closing the window closes the app.
-func openWindow(addr string) <-chan struct{} {
-	done := make(chan struct{})
+// profile, so closing the window closes the app. own is false when no such window could
+// be started and the normal browser was used instead.
+func openWindow(addr string) (done <-chan struct{}, own bool) {
+	closed := make(chan struct{})
 	dir, _ := os.UserConfigDir()
 	profile := filepath.Join(dir, "4Leaf Admin", "window")
 	for _, exe := range browserPaths() {
 		if _, err := os.Stat(exe); err != nil {
 			continue
 		}
-		cmd := exec.Command(exe, "--app="+addr, "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "--window-size=1280,860", "--disable-features=Translate")
+		cmd := exec.Command(exe, "--app="+addr, "--user-data-dir="+profile, "--no-first-run", "--no-default-browser-check", "--window-size=1280,860", "--disable-features=Translate",
+			// Keep the page's timers running when the window is minimized or covered.
+			"--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows")
 		if err := cmd.Start(); err == nil {
-			go func() { cmd.Wait(); close(done) }()
-			return done
+			go func() { cmd.Wait(); close(closed) }()
+			return closed, true
 		}
 	}
 	openBrowser(addr) // last resort: the normal browser; the heartbeat ends the app
-	return done
+	return closed, false
 }
 
 var errNoDPAPI = errors.New("not on Windows")
