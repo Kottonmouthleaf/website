@@ -103,6 +103,14 @@ window.PRODUCTS = [
     video: { src: 'assets/videos/statdrop-intro.mp4', poster: 'assets/videos/statdrop-intro.jpg', length: '1:11', tall: true }
   },
   {
+    id: 'streetfolk',
+    name: 'Street Folk',
+    icon: '🏘️',
+    category: 'Games',
+    status: 'soon',
+    summary: 'A multiplayer life sim set in a shared neighborhood. Create your own character, claim a lot, build and furnish your home, work jobs to earn credits and keep up with everyday needs. Includes a Streamer Mode for playing live.'
+  },
+  {
     id: 'chip',
     name: 'Chip',
     icon: '🎛️',
