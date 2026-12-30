@@ -57,7 +57,7 @@ window.PRODUCTS = [
     status: 'available',
     platforms: ['Web'],
     summary: 'The TikTok & TikTok LIVE strategy book. Practical, tested playbooks for growing your audience, running better LIVEs and turning viewers into a community.',
-    link: { text: 'Open the Codex →', href: 'https://kottonmouthleaf.github.io/index.html/' },
+    link: { text: 'Open the Codex →', href: '/codex/' },
     video: { src: 'assets/videos/codex-intro.mp4?v=2', poster: 'assets/videos/codex-intro.jpg', length: '0:50', tall: true },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/index.html', file: 'patch-notes/codex.md' }
   },
