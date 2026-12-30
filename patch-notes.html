@@ -264,7 +264,7 @@
               const exe = (x.assets || []).find(a => /\.exe$/i.test(a.name));
               const apk = (x.assets || []).find(a => /\.apk$/i.test(a.name));
               // Downloads go through the free checkout (/get/) so people accept the Terms and Privacy Policy first.
-              const get = (plat, a) => '/get/?p=' + encodeURIComponent(key) + '&amp;platform=' + plat + '&amp;v=' + encodeURIComponent(x.tag_name || '') + '&amp;file=' + encodeURIComponent(a.browser_download_url);
+              const get = (plat, a) => '/get/?p=' + encodeURIComponent(key) + '&amp;platform=' + plat + '&amp;v=' + encodeURIComponent(x.tag_name || '') + '&amp;file=' + encodeURIComponent(a.name);
               const links = [allowExe && exe && '<a class="btn btn-primary" href="' + get('windows', exe) + '">Download for Windows</a>',
                              allowApk && apk && '<a class="btn btn-ghost" href="' + get('android', apk) + '">Download for Android</a>'].filter(Boolean).join('');
               const split = splitByPlatform(x.body);

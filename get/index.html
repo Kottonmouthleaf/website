@@ -78,7 +78,7 @@
   <script>
   (async function () {
     // Free checkout. Every free or beta download on the site comes here first:
-    //   /get/?p=<product id>&platform=windows|android|ios[&v=<version>&file=<GitHub release file>]
+    //   /get/?p=<product id>&platform=windows|android|ios[&v=<version>&file=<file name>]
     // Without file=, it serves the newest version (4leafsoftware.com/download/<platform>).
     const { api } = STORE;
     const $ = id => document.getElementById(id);
@@ -100,10 +100,13 @@
     const L = p.downloads ? (S[p.downloads] || {}) : {};
     let plats = Object.keys(NAMES).filter(k => L[k] && (k !== 'ios' || S.iosLink));
     // A specific older file from the Patch Notes: only from this product's own release page.
-    const file = q.get('file') || '';
+    // Older links carried the full release address; only its last part (the file name) is used.
+    const asked = q.get('file') || '';
     const repo = p.patchNotes && p.patchNotes.releasesRepo;
-    const fileOk = file && repo && file.toLowerCase().startsWith(('https://github.com/' + repo + '/releases/download/').toLowerCase());
-    if (file && !fileOk) return unavailable('That download link isn\'t valid. Use the buttons on the products page.');
+    const relBase = 'https://github.com/' + repo + '/releases/download/' + version + '/';
+    const file = repo && asked.toLowerCase().startsWith(relBase.toLowerCase()) ? asked.slice(relBase.length) : asked;
+    const fileOk = file && repo && version && /^[\w-][\w.-]*\.(exe|apk)$/.test(file);
+    if (asked && !fileOk) return unavailable('That download link isn\'t valid. Use the buttons on the products page.');
     if (fileOk) plats = plats.filter(k => k === q.get('platform'));
     if (!plats.length) return unavailable(p.name + ' downloads aren\'t open to the public yet. You can apply for the beta from the products page.');
 
@@ -130,7 +133,7 @@
 
     const target = () => {
       const k = $('f-platform').value;
-      if (fileOk) return file;
+      if (fileOk) return '/files/' + p.id + '/' + encodeURIComponent(version) + '/' + encodeURIComponent(file);
       if (k === 'ios') return S.iosLink;
       return '/download/' + k;
     };
