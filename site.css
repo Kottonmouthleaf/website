@@ -1,17 +1,21 @@
 /* The 2027 look for the public pages. Loads after styles.css (and store.css).
    The owner pages and Ringside don't load this file, so they keep their own style. */
-:root { --bg: #0b0d0c; --bg-2: #111513; --card: #121614; --panel: #121614; --neon: #39ff14; --neon-2: #39ff14; --gold: #e0ab66;
-  --text: #fff; --muted: #b2bab5; --dim: #7d8781; --border: #29302c; --radius: 14px; --c-num: #b2bab5; }
-body { font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; background: var(--bg); min-height: 100svh; display: flex; flex-direction: column; }
+:root { --bg: #060d08; --bg-2: #111513; --card: #0a150dd9; --panel: #0a150d; --neon: #39ff14; --neon-2: #39ff14; --gold: #e0ab66;
+  --text: #fff; --muted: #b2bab5; --dim: #7d8781; --border: #39ff1433; --radius: 14px; --c-num: #b2bab5; }
+body { font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; background: radial-gradient(ellipse 90% 70% at 50% 0, #0f3017 0%, #08160c 45%, var(--bg) 75%) fixed; min-height: 100svh; display: flex; flex-direction: column; }
 main { flex: 1; width: 100%; }
-.grid-bg { display: none; }
+/* Green grid with lights running along it (bg.js draws the lights) */
+.grid-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: linear-gradient(#39ff141c 1px, transparent 1px), linear-gradient(90deg, #39ff141c 1px, transparent 1px); background-size: 40px 40px; background-position: -.5px -.5px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 90% at 50% 35%, #000 35%, #0004 100%); mask-image: radial-gradient(ellipse 85% 90% at 50% 35%, #000 35%, #0004 100%); }
+.grid-bg canvas { display: block; width: 100%; height: 100%; }
+.hero-home .grid-bg { position: absolute; z-index: 1; -webkit-mask-image: linear-gradient(90deg, #000 30%, #0003 62%, transparent 82%); mask-image: linear-gradient(90deg, #000 30%, #0003 62%, transparent 82%); }
 [hidden] { display: none !important; }
 h1, h2, h3 { letter-spacing: -.03em; }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--neon); outline-offset: 3px; }
 
 /* Header */
 .nav { position: relative; background: none; backdrop-filter: none; border: 0; width: 100%; max-width: 1296px; margin: 0 auto; padding: 18px 48px; min-height: 104px; }
-.brand-logo { height: 66px; filter: none; }
+.brand-logo { height: 66px; filter: drop-shadow(0 0 10px #39ff1466); }
 .brand-name { display: block; font-weight: 700; font-size: 1.15rem; }
 .nav nav { gap: 34px; }
 .nav nav a { color: #fff; font-weight: 700; font-size: 1rem; padding: 6px 0; border-bottom: 2px solid transparent; }
@@ -20,12 +24,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--neon); outline-
 /* Buttons and small parts */
 .btn { border-radius: 10px; font-weight: 700; box-shadow: none; text-shadow: none; }
 .btn-lg { padding: 15px 27px; font-size: 1.06rem; }
-.btn-primary { background: var(--neon); color: #061203; }
-.btn-primary:hover { background: #6bff4f; box-shadow: none; }
-.btn-ghost, button.btn-ghost { background: none; color: #fff; border: 1.5px solid #ffffff80; }
-.btn-ghost:hover { background: #ffffff14; border-color: #fff; color: #fff; box-shadow: none; }
+.btn-primary { background: var(--neon); color: #061203; box-shadow: 0 0 22px #39ff1459; }
+.btn-primary:hover { background: #6bff4f; box-shadow: 0 0 34px #39ff148c; }
+.btn-ghost, button.btn-ghost { background: none; color: #fff; border: 1.5px solid var(--neon); }
+.btn-ghost:hover { background: #39ff141f; border-color: var(--neon); color: #fff; box-shadow: none; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
-.win-bar { background: #181d1a; }
+.win-bar { background: #0e2114; }
 .app-icon { background: #181d1a; }
 .soon { color: var(--gold); font-weight: 600; }
 .eyebrow, .kicker { display: none; }
@@ -42,12 +46,15 @@ p a.accent { color: var(--neon); }
 .head h1, .hero-home h1, .product-top h1 { font-size: clamp(2.6rem, 5.3vw, 4.75rem); line-height: 1.05; margin: 0; }
 .head p { font-size: 1.3rem; color: var(--muted); max-width: 640px; margin-top: 16px; }
 
+.glow { background: linear-gradient(90deg, var(--neon), #a8ff7a 60%, #e8c45a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.photo, .media { box-shadow: 0 0 0 1px #39ff1440, 0 0 60px #39ff1424; }
+
 /* Home */
-.home { background: #080706; }
+.home { background: #050a06; }
 .hero-home { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 640px; }
 .hero-home .bike { position: absolute; right: -150px; top: 0; width: 1350px; max-width: none; height: 100%; object-fit: cover; filter: brightness(1.22); }
-.hero-home::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #080706 11%, #080706e8 30%, #08070666 52%, transparent 68%), linear-gradient(#080706c0, transparent 16%); }
-@media (min-width: 1441px) { .hero-home .bike { right: 0; width: 88%; } .hero-home::after { background: linear-gradient(90deg, #080706 13%, #080706e8 34%, #08070666 54%, transparent 72%), linear-gradient(#080706c0, transparent 16%); } }
+.hero-home::after { content: ""; z-index: 0; position: absolute; inset: 0; background: radial-gradient(ellipse 60% 80% at 0 35%, #0f3a1a8c, transparent 75%), linear-gradient(90deg, #050a06 11%, #050a06e8 30%, #08070666 52%, transparent 68%), linear-gradient(#080706c0, transparent 16%); }
+@media (min-width: 1441px) { .hero-home .bike { right: 0; width: 88%; } .hero-home::after { background: radial-gradient(ellipse 60% 80% at 0 35%, #0f3a1a8c, transparent 75%), linear-gradient(90deg, #050a06 13%, #050a06e8 34%, #08070666 54%, transparent 72%), linear-gradient(#080706c0, transparent 16%); } }
 .hero-home > header, .hero-home > .wrap { position: relative; z-index: 2; }
 .hero-home > .wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding-bottom: 104px; }
 .hero-home h1 { max-width: 540px; }
@@ -57,7 +64,7 @@ p a.accent { color: var(--neon); }
 .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 60px 28px; }
 .cover { display: grid; place-items: center; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; background: #181d1a; color: #fff; font-size: 1.8rem; font-weight: 800; text-align: center; box-shadow: 0 0 0 1px #ffffff1c; transition: transform .2s, box-shadow .2s; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cover:hover { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--neon); }
+.cover:hover { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--neon), 0 0 36px #39ff1466; }
 .tile h2 { font-size: 1.3rem; font-weight: 800; line-height: 1.25; margin-top: 20px; }
 .tile h2 a { color: #fff; }
 .tile h2 a:hover { color: var(--neon); }
@@ -76,7 +83,7 @@ p a.accent { color: var(--neon); }
 .platform-btns .btn { align-self: auto; padding: 13px 20px; font-size: 1rem; }
 .links { margin-top: 22px; display: flex; gap: 24px; flex-wrap: wrap; }
 .links a { color: #fff; font-weight: 600; text-decoration: underline; text-decoration-color: #ffffff50; text-underline-offset: 4px; }
-.media { border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff24; }
+.media { border-radius: 14px; overflow: hidden; }
 .media .shot { margin: 0; border-radius: 0; aspect-ratio: 16 / 10; box-shadow: none; }
 .media .shot.wide { aspect-ratio: 1196 / 478; background-size: cover; }
 .watch { margin-top: 18px; border: 0; cursor: pointer; font: 700 1rem Manrope, sans-serif; padding: 12px 18px; border-radius: 10px; background: #1d2320; color: #fff; }
@@ -122,7 +129,8 @@ p a.accent { color: var(--neon); }
   .steps4 { grid-template-columns: 1fr 1fr; gap: 32px 24px; padding: 44px 0 72px; } .photo { height: 260px; } .end { height: 72px; }
   .notes-wrap { padding: 44px 20px 72px; }
   .hero-home .bike { right: auto; left: 0; width: 100%; height: 62%; object-position: 62% 50%; }
-  .hero-home::after { background: linear-gradient(#080706 4%, #080706d9 15%, #08070626 27%, #08070633 38%, #080706 62%); }
+  .hero-home::after { background: linear-gradient(#050a06 4%, #050a06d9 15%, #08070626 27%, #08070633 38%, #061009 62%); }
+  .hero-home .grid-bg { -webkit-mask-image: linear-gradient(transparent 40%, #000 62%); mask-image: linear-gradient(transparent 40%, #000 62%); }
   .hero-home > .wrap { justify-content: flex-end; padding-bottom: 96px; } .hero-home .lead { font-size: 1.12rem; margin: 16px 0 24px; }
   .footer { padding: 22px 20px; } .footer-copy { justify-content: center; } .footer-copy a { margin: 0 10px; }
 }
