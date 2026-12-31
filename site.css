@@ -2,7 +2,7 @@
    The owner pages and Ringside don't load this file, so they keep their own style. */
 :root { --bg: #060d08; --bg-2: #111513; --card: #0a150dd9; --panel: #0a150d; --neon: #39ff14; --neon-2: #39ff14; --gold: #e0ab66;
   --text: #fff; --muted: #b2bab5; --dim: #7d8781; --border: #39ff1433; --radius: 14px; --c-num: #b2bab5; }
-body { font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; background: radial-gradient(ellipse 90% 70% at 50% 0, #0f3017 0%, #08160c 45%, var(--bg) 75%) fixed; min-height: 100svh; display: flex; flex-direction: column; }
+body { font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; background: radial-gradient(ellipse 90% 70% at 50% 0, #0f3017 0%, #08160c 45%, var(--bg) 75%) fixed var(--bg); min-height: 100svh; display: flex; flex-direction: column; }
 main { flex: 1; width: 100%; }
 /* Green grid with lights running along it (bg.js draws the lights) */
 .grid-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: linear-gradient(#39ff141c 1px, transparent 1px), linear-gradient(90deg, #39ff141c 1px, transparent 1px); background-size: 40px 40px; background-position: -.5px -.5px;
