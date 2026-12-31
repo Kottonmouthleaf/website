@@ -144,6 +144,30 @@ window.PRODUCTS = [
     summary: 'A multiplayer life sim set in a shared neighborhood. Create your own character, claim a lot, build and furnish your home, work jobs to earn credits and keep up with everyday needs. Includes a Streamer Mode for playing live.'
   },
   {
+    id: 'gromwell',
+    name: 'Gromwell',
+    tagline: 'A magic academy RPG.',
+    cover: '/assets/covers/gromwell.jpg',
+    shot: { src: '/assets/shots/gromwell.jpg' },
+    points: [['Go to class', 'Learn your magic in playable class drills, on a strict bell timetable.'], ['Climb the ranks', 'Eight ranks, all the way from Human to Headmaster.'], ['Mind the rules', 'Watch out for prefects and be back before curfew.']],
+    icon: '🏰',
+    category: 'Games',
+    status: 'soon',
+    summary: 'A magical academy RPG. Follow the bell, learn your spells in class, take on quests and a story in seven chapters, and work your way up from Human to Headmaster.'
+  },
+  {
+    id: 'twobyfour',
+    name: 'Two by Four',
+    tagline: 'A zombie survival game.',
+    cover: '/assets/covers/twobyfour.jpg',
+    shot: { src: '/assets/shots/twobyfour.jpg' },
+    points: [['Scavenge by day', 'Search houses and wrecks for food, tools and materials.'], ['Build and dig', 'Put up a base block by block, or dig down for stone and iron.'], ['Survive the Blood Moon', 'Every seventh night, they come for your base.']],
+    icon: '🪓',
+    category: 'Games',
+    status: 'soon',
+    summary: 'A survival game in a foggy, abandoned town. Scavenge by day, build a base out of blocks, and hold it when the Blood Moon comes on every seventh night.'
+  },
+  {
     id: 'chip',
     name: 'Chip',
     tagline: 'A hands-free AI co-pilot for your PC.',

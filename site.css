@@ -54,11 +54,11 @@ p a.accent { color: var(--neon); }
 .hero-home .lead { font-size: 1.3rem; max-width: 440px; margin: 24px 0 34px; color: #e8e2d8; }
 
 /* Software */
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 64px 32px; }
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 60px 28px; }
 .cover { display: grid; place-items: center; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; background: #181d1a; color: #fff; font-size: 1.8rem; font-weight: 800; text-align: center; box-shadow: 0 0 0 1px #ffffff1c; transition: transform .2s, box-shadow .2s; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cover:hover { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--neon); }
-.tile h2 { font-size: 1.4rem; font-weight: 800; line-height: 1.25; margin-top: 20px; }
+.tile h2 { font-size: 1.3rem; font-weight: 800; line-height: 1.25; margin-top: 20px; }
 .tile h2 a { color: #fff; }
 .tile h2 a:hover { color: var(--neon); }
 .tile p { color: var(--muted); font-size: 1.02rem; margin: 4px 0 12px; }
@@ -110,6 +110,7 @@ p a.accent { color: var(--neon); }
 .footer-copy a { color: var(--muted); margin-left: 22px; }
 .footer-copy a:hover { color: #fff; }
 
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 860px) {
   .nav { flex-wrap: wrap; justify-content: center; gap: 12px; padding: 16px 20px 8px; }
   .nav .brand { width: 100%; } .brand-logo { height: 52px; } .brand-name { font-size: 1.05rem; }
