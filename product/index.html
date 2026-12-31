@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Software | 4Leaf Software &amp; Development</title>
+  <meta name="description" content="Software from 4Leaf Software &amp; Development." />
+  <meta property="og:title" content="Software | 4Leaf Software &amp; Development" />
+  <meta property="og:description" content="Software from 4Leaf Software &amp; Development." />
+  <meta property="og:image" content="https://4leafsoftware.com/assets/logo.png" />
+  <meta name="theme-color" content="#0b0d0c" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/site.css?v=1" />
+</head>
+<body>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name">4Leaf Software &amp; Development</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/software/" aria-current="page">Software</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section class="product-top" id="top"><div><h1 id="name">Software</h1><p class="about-it" id="summary"></p><div id="actions"></div><div class="links" id="links"></div></div></section>
+    <section class="points" id="points" hidden></section>
+  </main>
+  <dialog id="video-box" class="video-box" aria-label="Intro video">
+    <button class="video-close" type="button" aria-label="Close video">✕</button>
+    <video controls playsinline preload="none"></video>
+  </dialog>
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
+  </footer>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script src="/config.js"></script>
+  <script src="/products.js?v=15"></script>
+  <script src="/site.js?v=1"></script>
+  <script>
+    // One page for every product:  /product/?p=<id from products.js>
+    (function () {
+      const { PRODUCTS, actions, shotStyle, esc } = SITEUI, $ = id => document.getElementById(id);
+      const p = PRODUCTS.find(x => x.id === new URLSearchParams(location.search).get('p'));
+      if (!p) {
+        $('top').classList.add('plain');
+        $('name').textContent = 'We couldn\'t find that one';
+        $('actions').innerHTML = '<a class="btn btn-primary btn-lg" href="/software/">See all software</a>';
+        return;
+      }
+      document.title = p.name + ' | 4Leaf Software & Development';
+      document.querySelector('meta[name=description]').content = p.summary;
+      $('name').textContent = p.name;
+      $('summary').textContent = p.summary;
+      $('actions').innerHTML = actions(p);
+      $('links').innerHTML = p.patchNotes === false ? '' : '<a href="/patch-notes.html#' + esc(p.id) + '">' + (p.status === 'soon' ? 'Development updates' : 'Patch notes') + '</a>';
+      if (p.shot) {
+        $('top').insertAdjacentHTML('beforeend', '<div><div class="media"><div class="shot' + (p.shot.wide ? ' wide' : '') + '" role="img" aria-label="' + esc(p.name) + ' screen" style="' + shotStyle(p) + '"></div></div>' +
+          (p.video ? '<button class="watch" type="button" id="watch">▶ Watch the intro' + (p.video.length ? ' (' + esc(p.video.length) + ')' : '') + '</button>' : '') + '</div>');
+      } else $('top').classList.add('plain');
+      if (p.points) { $('points').hidden = false; $('points').innerHTML = p.points.map(x => '<div><h2>' + esc(x[0]) + '</h2><p>' + esc(x[1]) + '</p></div>').join(''); }
+
+      if (!p.video || !p.shot) return;
+      const box = $('video-box'), player = box.querySelector('video');
+      const stop = () => { player.pause(); player.removeAttribute('src'); player.load(); if (box.open) box.close(); };
+      $('watch').addEventListener('click', () => { box.classList.toggle('tall', !!p.video.tall); player.src = '/' + p.video.src; box.showModal(); player.play().catch(() => {}); });
+      box.addEventListener('click', e => { if (e.target === box || e.target.closest('.video-close')) stop(); });
+      box.addEventListener('close', stop);
+    })();
+  </script>
+</body>
+</html>

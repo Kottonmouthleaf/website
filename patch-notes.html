@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Patch Notes · 4Leaf Software &amp; Development</title>
   <meta name="description" content="Patch notes and update history for every 4Leaf Software &amp; Development product." />
-  <meta name="theme-color" content="#05110a" />
+  <meta name="theme-color" content="#0b0d0c" />
   <link rel="icon" href="assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=3" />
   <style>
     .notes-wrap { max-width: 860px; margin: 0 auto; padding: 56px clamp(16px, 5vw, 32px) 80px; }
@@ -45,19 +45,22 @@
     .plat[hidden] { display: none; }
     .empty { text-align: center; color: var(--muted); padding: 40px 20px; border: 1px dashed var(--border); border-radius: var(--radius); }
   </style>
+  <link rel="stylesheet" href="/site.css?v=1" />
 </head>
 <body>
   <div class="grid-bg" aria-hidden="true"></div>
 
   <header class="nav">
-    <a href="./" class="brand">
-      <img src="assets/logo.png" alt="" class="brand-logo" />
-      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name">4Leaf Software &amp; Development</span>
     </a>
-    <nav>
-      <a href="./#products">Products</a>
-      <a href="patch-notes.html">Patch Notes</a>
-      <a href="./#about">About</a>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/software/">Software</a>
+      <a href="/patch-notes.html" aria-current="page">Patch Notes</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
     </nav>
   </header>
 
@@ -71,28 +74,11 @@
   </main>
 
   <footer class="footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <a href="./" class="brand"><img src="assets/logo.png" alt="" class="brand-logo" /><span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span></a>
-        <p>Independent software studio building desktop, mobile, AI and web products.</p>
-      </div>
-      <nav class="footer-nav" aria-label="Footer">
-        <b>Explore</b>
-        <a href="./#products">Products</a>
-        <a href="patch-notes.html">Patch Notes</a>
-        <a href="./#about">About</a>
-      </nav>
-      <nav class="footer-nav" aria-label="Legal">
-        <b>Legal</b>
-        <a href="/terms/">Terms of Service</a>
-        <a href="/privacy/">Privacy Policy</a>
-      </nav>
-    </div>
-    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="mono">studio.build(nextIdea);</span></div>
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
   </footer>
 
   <script src="config.js"></script>
-  <script src="products.js?v=14"></script>
+  <script src="products.js?v=15"></script>
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
 

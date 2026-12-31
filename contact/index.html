@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact | 4Leaf Software &amp; Development</title>
+  <meta name="description" content="Join a beta, suggest a feature or talk about a project." />
+  <meta property="og:title" content="Contact | 4Leaf Software &amp; Development" />
+  <meta property="og:description" content="Join a beta, suggest a feature or talk about a project." />
+  <meta property="og:image" content="https://4leafsoftware.com/assets/logo.png" />
+  <meta name="theme-color" content="#0b0d0c" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/site.css?v=1" />
+</head>
+<body>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name">4Leaf Software &amp; Development</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/software/">Software</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/about/">About</a>
+      <a href="/contact/" aria-current="page">Contact</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="head"><h1>Have an idea or a question?</h1><p>Want to join a beta, suggest a feature or talk about a project? Send us a message.</p></div>
+    <a class="btn btn-primary btn-lg" id="contact-btn" href="/software/">Send an email</a>
+    <p class="contact-mail" id="contact-mail"></p>
+    <div class="end"></div>
+  </main>
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
+  </footer>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script src="/config.js"></script>
+  <script>
+    // Opens an email to contactEmail (or betaEmail) from config.js.
+    (function () {
+      const S = window.SITE || {}, mail = S.contactEmail || S.betaEmail; if (!mail) return;
+      document.getElementById('contact-btn').href = 'mailto:' + mail + '?subject=' + encodeURIComponent('Hello from 4leafsoftware.com');
+      document.getElementById('contact-mail').textContent = 'Or write to ' + mail;
+    })();
+  </script>
+</body>
+</html>

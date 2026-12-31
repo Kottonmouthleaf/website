@@ -4,288 +4,49 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>4Leaf Software &amp; Development</title>
-  <meta name="description" content="4Leaf Software & Development is an independent software studio building apps, tools and guides for desktop, mobile and the web." />
-  <meta property="og:title" content="4Leaf Software & Development" />
-  <meta property="og:description" content="An independent software studio building apps, tools and guides for desktop, mobile and the web." />
+  <meta name="description" content="Desktop, mobile, AI and web software from an independent studio." />
+  <meta property="og:title" content="4Leaf Software &amp; Development" />
+  <meta property="og:description" content="Desktop, mobile, AI and web software from an independent studio." />
   <meta property="og:image" content="https://4leafsoftware.com/assets/logo.png" />
-  <meta name="theme-color" content="#05110a" />
-  <link rel="icon" href="assets/logo.png" />
+  <meta name="theme-color" content="#0b0d0c" />
+  <link rel="icon" href="/assets/logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
-  <script>document.documentElement.classList.add('js');</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/site.css?v=1" />
+  <script>
+    // Older links pointed at sections of the one-page site. Send them to the right page.
+    (function () { var to = { products: '/software/', services: '/software/', about: '/about/', process: '/about/', contact: '/contact/' }[location.hash.slice(1)]; if (to) location.replace(to); })();
+  </script>
 </head>
-<body>
-  <div class="grid-bg" aria-hidden="true"></div>
-
-  <header class="nav">
-    <a href="#top" class="brand">
-      <img src="assets/logo.png" alt="" class="brand-logo" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'brand-fallback',textContent:'☘'}))" />
-      <span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span>
+<body class="home">
+  
+  <main class="hero-home">
+    <!-- PLACEHOLDER PHOTO: shows another maker's badge. Replace before publishing. -->
+    <img class="bike" src="https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvdXB3azYxNzM3MzE0LXdpa2ltZWRpYS1pbWFnZS1rcDY5MnNscy5qcGc.jpg" alt="" />
+    <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name">4Leaf Software &amp; Development</span>
     </a>
-    <nav>
-      <a href="#products">Products</a>
-      <a href="patch-notes.html">Patch Notes</a>
-      <a href="#about">About</a>
+    <nav aria-label="Main">
+      <a href="/" aria-current="page">Home</a>
+      <a href="/software/">Software</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
     </nav>
   </header>
-
-  <main id="top">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="kicker">Independent software studio</p>
-        <h1>We build software that <span class="accent">people actually use</span>.</h1>
-        <p class="lead">4Leaf Software &amp; Development designs, builds and supports its own programs: desktop and mobile apps, AI tools, web tools and guides. Every product starts with a real problem and keeps improving after launch.</p>
-        <div class="cta-row">
-          <a href="#products" class="btn btn-primary btn-lg">Explore products</a>
-          <a href="#contact" class="btn btn-ghost btn-lg">Work with us</a>
-        </div>
-      </div>
-      <div class="hero-visual">
-        <div class="window">
-          <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">studio.js</span><span class="win-tag">4Leaf</span></div>
-          <div class="editor" id="editor" aria-label="Decorative code sample">
-            <div class="ln" data-n="1"><span class="c-com">// 4Leaf Software &amp; Development</span></div>
-            <div class="ln" data-n="2"><span class="c-key">const</span> studio = {</div>
-            <div class="ln" data-n="3">  name: <span class="c-str">"4Leaf"</span>,</div>
-            <div class="ln" data-n="4">  builds: [<span class="c-str">"desktop"</span>, <span class="c-str">"mobile"</span>, <span class="c-str">"web"</span>, <span class="c-str">"ai"</span>],</div>
-            <div class="ln" data-n="5">  products: <span class="c-num" id="code-count">0</span>,</div>
-            <div class="ln" data-n="6">  status: <span class="c-str">"shipping"</span>,</div>
-            <div class="ln" data-n="7">};</div>
-            <div class="ln" data-n="8"> </div>
-            <div class="ln" data-n="9">studio.<span class="c-fn">build</span>(nextIdea);<span class="cursor"></span></div>
-          </div>
-          <div class="status-bar"><span><b>●</b> main</span><span>JavaScript</span><span>UTF-8</span><span>✓ all checks passed</span></div>
-        </div>
-        <img src="assets/logo.png" alt="" class="hero-badge" onerror="this.remove()" />
-      </div>
-    </section>
-
-    <div class="stats-wrap"><ul class="stats" id="stats" aria-label="At a glance"></ul></div>
-
-    <section class="section" id="services">
-      <div class="section-head">
-        <p class="eyebrow">What we do</p>
-        <h2 class="section-title">Software for every screen</h2>
-        <p class="section-sub">From a Windows app to an AI assistant to a guide you read in your browser, we take an idea all the way to a finished product.</p>
-      </div>
-      <div class="pillars">
-        <div class="pillar reveal"><span class="pillar-icon">&gt;_</span><h3>Desktop apps</h3><p>Fast, focused programs for Windows.</p><ul><li>Simple installers</li><li>Built to run all day</li></ul></div>
-        <div class="pillar reveal"><span class="pillar-icon">{ }</span><h3>Mobile apps</h3><p>Android and iOS apps that go where you go.</p><ul><li>Android and iOS</li><li>Phone and tablet</li></ul></div>
-        <div class="pillar reveal"><span class="pillar-icon">AI</span><h3>AI &amp; automation</h3><p>Assistants and tools that take repetitive work off your hands.</p><ul><li>Voice and chat control</li><li>Runs on your own machine</li></ul></div>
-        <div class="pillar reveal"><span class="pillar-icon">&lt;/&gt;</span><h3>Web &amp; guides</h3><p>Online tools, books and playbooks you can open anywhere.</p><ul><li>No install needed</li><li>Always up to date</li></ul></div>
-      </div>
-    </section>
-
-    <section id="products" class="section">
-      <div class="section-head">
-        <p class="eyebrow">Products</p>
-        <h2 class="section-title">What we've built</h2>
-        <p class="section-sub">Released, in beta and on the way. Pick a category to filter.</p>
-      </div>
-      <div class="filters" id="filters" role="toolbar" aria-label="Filter products"></div>
-      <div class="cards" id="product-list">
-        <noscript><p class="empty">Turn on JavaScript to see our products.</p></noscript>
-      </div>
-      <p class="empty" id="no-results" hidden>Nothing here yet. More is on the way.</p>
-    </section>
-
-    <section class="section" id="process">
-      <div class="section-head">
-        <p class="eyebrow">How we work</p>
-        <h2 class="section-title">From idea to release</h2>
-      </div>
-      <div class="steps">
-        <div class="step reveal"><p class="step-num">01</p><h3>Plan</h3><p>Start from a real problem and decide exactly what the program needs to do.</p></div>
-        <div class="step reveal"><p class="step-num">02</p><h3>Build</h3><p>Design and code it, then use it ourselves every day.</p></div>
-        <div class="step reveal"><p class="step-num">03</p><h3>Test</h3><p>Open a beta so real users can try it and tell us what to fix.</p></div>
-        <div class="step reveal"><p class="step-num">04</p><h3>Ship &amp; support</h3><p>Release it, publish patch notes and keep improving it.</p></div>
-      </div>
-    </section>
-
-    <section id="about" class="section">
-      <div class="about-grid">
-        <div class="about-text">
-          <p class="eyebrow">About</p>
-          <h2 class="section-title">An independent studio</h2>
-          <p>4Leaf Software &amp; Development is an independent software studio. We design, build and support our own programs, from desktop and mobile apps to AI assistants, web tools and guides.</p>
-          <p>We started out making tools for live creators, and the same approach carries into everything we make: start from a real problem, build something that solves it, use it ourselves, and keep improving it with the people who use it.</p>
-        </div>
-        <ul class="values">
-          <li class="reveal"><b>Built from real problems</b><span>Every product starts with something people actually struggle with.</span></li>
-          <li class="reveal"><b>Supported after launch</b><span>Regular updates with clear, public patch notes.</span></li>
-          <li class="reveal"><b>Talk to the people who build it</b><span>Feedback goes straight to the developer, not a support queue.</span></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="section" id="contact">
-      <div class="cta-band reveal">
-        <h2>Have an idea or a question?</h2>
-        <p>Want to join a beta, suggest a feature or talk about a project? Send us a message.</p>
-        <div class="cta-row">
-          <a class="btn btn-primary btn-lg" id="contact-btn" href="#products">Get in touch</a>
-          <a class="btn btn-ghost btn-lg" href="patch-notes.html">See latest updates</a>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <a href="#top" class="brand"><img src="assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" /><span class="brand-name"><b>4Leaf</b><small>Software &amp; Development</small></span></a>
-        <p>Independent software studio building desktop, mobile, AI and web products.</p>
-      </div>
-      <nav class="footer-nav" aria-label="Footer">
-        <b>Explore</b>
-        <a href="#products">Products</a>
-        <a href="patch-notes.html">Patch Notes</a>
-        <a href="#about">About</a>
-      </nav>
-      <nav class="footer-nav" aria-label="Legal">
-        <b>Legal</b>
-        <a href="/terms/">Terms of Service</a>
-        <a href="/privacy/">Privacy Policy</a>
-      </nav>
+    <div class="wrap">
+      <h1>Software built like a good bike.</h1>
+      <p class="lead">Desktop, mobile, AI and web software from an independent studio.</p>
+      <div class="cta-row"><a class="btn btn-primary btn-lg" href="/software/">See the software</a><a class="btn btn-ghost btn-lg" href="/contact/">Work with us</a></div>
     </div>
-    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="mono">studio.build(nextIdea);</span></div>
+  </main>
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
   </footer>
-
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
-  <script src="config.js"></script>
-  <dialog id="video-box" class="video-box" aria-label="Intro video">
-    <button class="video-close" type="button" aria-label="Close video">✕</button>
-    <video controls playsinline preload="none"></video>
-  </dialog>
-  <script src="products.js?v=14"></script>
-  <script>
-    // Builds the product cards and filters from products.js.
-    // Download buttons follow the switches in config.js.
-    (function () {
-      const S = window.SITE || {};
-      // A product with a liveSwitch that is off in config.js shows as "Coming soon".
-      const PRODUCTS = (window.PRODUCTS || []).map(p =>
-        p.liveSwitch && !S[p.liveSwitch] ? Object.assign({}, p, { status: 'soon', link: null, downloads: null }) : p);
-      const NAMES = { windows: 'Windows', android: 'Android', ios: 'iOS' };
-      const STATUS = { available: 'Available', beta: 'Beta', soon: 'Coming soon' };
-      const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-      // Download / beta buttons, one per platform, for products that use config.js switches.
-      function downloadButtons(p) {
-        const L = S[p.downloads] || {};
-        const keys = Object.keys(NAMES);
-        const allLive = keys.every(k => L[k]), anyLive = keys.some(k => L[k]);
-        const caption = p.trial && anyLive ? p.trial.text + ' Download for your platform:'
-          : allLive ? '' : anyLive ? 'Free beta, download for your platform:' : 'Invite-only beta, apply for your platform:';
-        const btns = keys.map(k => {
-          const name = NAMES[k];
-          if (L[k]) {
-            if (k === 'ios') {
-              return S.iosLink ? '<a class="btn btn-primary" href="/get/?p=' + esc(p.id) + '&amp;platform=ios">Get it on iOS →</a>'
-                               : '<a class="btn btn-primary">Get it on iOS →</a>';
-            }
-            // Every download goes through the free checkout (/get/), where people accept
-            // the Terms and Privacy Policy. It then serves the newest version.
-            return '<a class="btn btn-primary" href="/get/?p=' + esc(p.id) + '&amp;platform=' + k + '">Download for ' + name + ' →</a>';
-          }
-          // A product that's already out (it has a trial) shows a platform that isn't ready yet as "coming soon".
-          if (p.trial && anyLive) return '<span class="btn btn-disabled">' + name + ' coming soon</span>';
-          if (S.betaEmail) {
-            const href = 'mailto:' + S.betaEmail +
-              '?subject=' + encodeURIComponent(p.name + ' beta request (' + name + ')') +
-              '&body=' + encodeURIComponent("Hi! I'd like to join the " + p.name + ' ' + name + ' beta.\n\nName:\nUsername:\nDevice (' + name + '):\nWhy I\'d like to test ' + p.name + ':\n');
-            return '<a class="btn btn-primary" href="' + esc(href) + '">' + name + ' beta →</a>';
-          }
-          return '<span class="btn btn-disabled">' + name + ' — invite only</span>';
-        }).join('');
-        const badge = (p.trial && anyLive) || allLive ? 'Available' : anyLive ? 'Free beta' : 'Private beta';
-        return { badge, html: (caption ? '<p class="beta-caption">' + caption + '</p>' : '') + '<div class="platform-btns">' + btns + '</div>' };
-      }
-
-      function card(p) {
-        let badge = STATUS[p.status] || '';
-        let action = '';
-        if (p.downloads) {
-          const d = downloadButtons(p); badge = d.badge; action = d.html;
-        } else if (p.link) {
-          action = '<a class="btn btn-primary" href="' + esc(p.link.href) + '"' + (/^https?:/.test(p.link.href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(p.link.text) + '</a>';
-        } else if (p.status === 'soon') {
-          action = '<button class="btn btn-disabled" type="button" disabled>Coming soon</button>';
-        }
-        const plats = (p.platforms || []).map(x => '<li>' + esc(x) + '</li>').join('');
-        const notes = p.patchNotes && p.status !== 'soon' ? '<a class="small-link" href="patch-notes.html#' + esc(p.id) + '">Patch notes</a>' : '';
-        const kind = badge === 'Available' || (p.trial && badge === p.trial.badge) ? 'available' : (p.status || '');
-        return '<article class="card reveal' + (p.status === 'soon' ? ' card-soon' : '') + '" data-category="' + esc(p.category) + '">' +
-          '<div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">' + esc(p.id) + '</span>' +
-          (badge ? '<span class="badge badge-' + esc(kind) + '">' + esc(badge) + '</span>' : '') + '</div>' +
-          (p.video ? '<button class="card-video" type="button" data-video="' + esc(p.video.src) + '" data-tall="' + (p.video.tall ? '1' : '') + '" aria-label="Watch the ' + esc(p.name) + ' intro video">' +
-            '<img src="' + esc(p.video.poster) + '" alt="" loading="lazy" />' +
-            '<span class="play" aria-hidden="true"></span>' +
-            '<span class="video-label">▶ Watch intro' + (p.video.length ? ' · ' + esc(p.video.length) : '') + '</span></button>' : '') +
-          '<div class="card-body">' +
-          '<div class="card-head"><div class="card-icon">' + esc(p.icon || '☘') + '</div><div><p class="card-cat">' + esc(p.category) + '</p>' +
-          '<h3>' + esc(p.name) + '</h3></div></div>' +
-          '<p class="card-text">' + esc(p.summary) + '</p>' +
-          (plats ? '<ul class="plat-tags" aria-label="Platforms">' + plats + '</ul>' : '') +
-          action + notes + '</div></article>';
-      }
-
-      const list = document.getElementById('product-list');
-      list.innerHTML = PRODUCTS.map(card).join('');
-
-      // Intro videos: clicking a card's video opens it in a player on top of the page.
-      const vbox = document.getElementById('video-box');
-      const vplayer = vbox.querySelector('video');
-      function closeVideo() { vplayer.pause(); vplayer.removeAttribute('src'); vplayer.load(); if (vbox.open) vbox.close(); }
-      list.addEventListener('click', e => {
-        const b = e.target.closest('.card-video'); if (!b) return;
-        vbox.classList.toggle('tall', !!b.dataset.tall);
-        vplayer.src = b.dataset.video;
-        vbox.showModal();
-        vplayer.play().catch(() => {});
-      });
-      vbox.addEventListener('click', e => { if (e.target === vbox || e.target.closest('.video-close')) closeVideo(); });
-      vbox.addEventListener('close', closeVideo);
-
-      // Category filter buttons: "All" plus one per category used in products.js.
-      const cats = [...new Set(PRODUCTS.map(p => p.category).filter(Boolean))];
-      const filters = document.getElementById('filters');
-      if (cats.length > 1) {
-        filters.innerHTML = ['All'].concat(cats).map(c => '<button class="chip" type="button" data-cat="' + esc(c) + '" aria-pressed="' + (c === 'All') + '">' + esc(c) + '</button>').join('');
-        filters.addEventListener('click', e => {
-          const b = e.target.closest('.chip'); if (!b) return;
-          const c = b.dataset.cat;
-          filters.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', x === b));
-          let shown = 0;
-          list.querySelectorAll('.card').forEach(el => { const on = c === 'All' || el.dataset.category === c; el.hidden = !on; if (on) shown++; });
-          document.getElementById('no-results').hidden = shown > 0;
-        });
-      }
-
-      // Numbers under the hero, worked out from products.js.
-      const live = PRODUCTS.filter(p => p.status !== 'soon').length;
-      const soon = PRODUCTS.length - live;
-      const plats = new Set(PRODUCTS.flatMap(p => p.platforms || []));
-      document.getElementById('code-count').textContent = PRODUCTS.length;
-      document.getElementById('stats').innerHTML =
-        '<li><strong>' + PRODUCTS.length + '</strong>Products</li>' +
-        '<li><strong>' + live + '</strong>Released</li>' +
-        (soon ? '<li><strong>' + soon + '</strong>In development</li>' : '') +
-        '<li><strong>' + plats.size + '</strong>Platforms</li>';
-
-      // "Get in touch" opens an email to contactEmail (or betaEmail) from config.js.
-      const mail = S.contactEmail || S.betaEmail;
-      if (mail) document.getElementById('contact-btn').href = 'mailto:' + mail + '?subject=' + encodeURIComponent('Hello from 4leafsoftware.com');
-
-      // Gentle fade-in while scrolling.
-      const els = document.querySelectorAll('.reveal');
-      if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver(list => list.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.1 });
-        els.forEach((e, i) => { e.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(e); });
-      } else els.forEach(e => e.classList.add('in'));
-    })();
-  </script>
 </body>
 </html>

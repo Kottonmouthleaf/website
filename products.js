@@ -1,5 +1,5 @@
-// Every product on the site lives in this list. The homepage cards, the category
-// filters and the Patch Notes tabs are all built from it.
+// Every product on the site lives in this list. The Software page, each
+// product's own page (/product/?p=<id>) and the Patch Notes tabs are all built from it.
 //
 // To add a new product: copy one block below, paste it where you want it in the
 // list, and change the words. That's it.
@@ -7,10 +7,15 @@
 //   id          short name with no spaces (used in links, e.g. patch-notes.html#chip)
 //   name        the name people see
 //   icon        one emoji
-//   category    any words you like. Each new category gets its own filter button.
+//   category    any words you like. For your own sorting; not shown right now.
 //   status      'available', 'beta' or 'soon' (coming soon)
 //   platforms   where it runs, e.g. ['Windows', 'Android', 'iOS', 'Web']
-//   summary     a sentence or two about it
+//   tagline     a few words, shown on the Software page
+//   shot        (optional) picture: { src: '/assets/shots/x.jpg', pos: '50% 50%', size: 'cover' }
+//               wide: true shows a wide screenshot uncropped on the product's own page.
+//               Without one, a "soon" product is listed in the "Also in the works" line.
+//   points      (optional) three short [title, text] pairs for the product's own page
+//   summary     a sentence or two about it, shown on the product's own page
 //   link        (optional) main button: { text: 'Open →', href: 'https://...' }
 //   liveSwitch  (optional) name of an on/off switch in config.js. While it's false the
 //               product shows as "Coming soon" with a disabled button, whatever
@@ -23,7 +28,7 @@
 //   storePage   (optional) the paid store page, if it isn't /<id>/
 //   trial       (optional) for a subscription app that's free to download with a trial,
 //               e.g. { badge: 'Free trial', text: 'Free 3-day trial, then ...' }
-//   video       (optional) a short intro video shown on the card, e.g.
+//   video       (optional) a short intro video, played from the product's own page, e.g.
 //                 { src: 'assets/videos/x.mp4', poster: 'assets/videos/x.jpg', length: '1:24', tall: true }
 //                 tall = a phone-shaped (vertical) video
 //   patchNotes  EVERY product gets a Patch Notes tab automatically, even while it's in
@@ -38,6 +43,9 @@ window.PRODUCTS = [
   {
     id: 'leafious',
     name: 'Leafious',
+    tagline: 'Alerts, chat commands and gift actions for live streamers.',
+    shot: { src: '/assets/shots/leafious.jpg', pos: '50% 40%', size: 'cover' },
+    points: [['Alerts and gift actions', 'Show alerts and set off actions when gifts come in.'], ['Chat commands', 'Run chat commands and moderation from the same app.'], ['One app for every stream', 'Works across TikTok, Twitch, YouTube, Kick and more.']],
     icon: '⚡',
     category: 'Creator tools',
     // Beta or paid follows LEAFIOUS_PAID in config.js.
@@ -52,6 +60,9 @@ window.PRODUCTS = [
   {
     id: 'codex',
     name: 'The Enigma Codex',
+    tagline: 'The TikTok LIVE strategy book.',
+    shot: { src: '/assets/videos/codex-intro.jpg' },
+    points: [['Grow your audience', 'Practical, tested playbooks you can use right away.'], ['Run better LIVEs', 'Clear plans for before, during and after you go live.'], ['Build a community', 'Turn viewers into people who come back.']],
     icon: '📖',
     category: 'Guides',
     status: 'available',
@@ -64,6 +75,9 @@ window.PRODUCTS = [
   {
     id: 'gearleaf',
     name: 'Gearleaf',
+    tagline: 'Shop management for independent mechanics.',
+    shot: { src: '/assets/shots/gearleaf.jpg', pos: '0 0', size: 'cover', wide: true },
+    points: [['Instant repair orders', 'Find a customer or car and start a ticket in seconds.'], ['Parts lookup built in', 'Identifix and parts lookup stay docked next to the ticket.'], ['Backed up for you', 'One click saves everything to Google Drive.']],
     icon: '🔧',
     category: 'Business tools',
     status: 'available',
@@ -76,6 +90,8 @@ window.PRODUCTS = [
   {
     id: 'leafcast',
     name: 'Leafcast',
+    tagline: 'Avatar face tracking.',
+    points: [['Bring your own character', 'Put your character on camera in real time.'], ['Expression tracking', 'Your avatar follows your face.'], ['Head tracking', 'It moves when you move.']],
     icon: '🎭',
     category: 'Creator tools',
     status: 'soon',
@@ -85,6 +101,9 @@ window.PRODUCTS = [
   {
     id: 'ringside',
     name: 'Ringside',
+    tagline: 'A battle board for TikTok LIVE.',
+    shot: { src: '/assets/shots/ringside.jpg', pos: '50% 34%', size: 'cover' },
+    points: [['Open challenges', 'Post PK challenges and lock in fight cards.'], ['Automatic scores', 'Battle scores are tracked for you.'], ['Leaderboards', 'Climb the creator and agency rankings.']],
     icon: '🥊',
     category: 'Creator tools',
     status: 'soon',
@@ -95,6 +114,9 @@ window.PRODUCTS = [
   {
     id: 'statdrop',
     name: 'Statdrop',
+    tagline: 'TikTok LIVE stats, recorded for you.',
+    shot: { src: '/assets/shots/statdrop.jpg', pos: '50% 42%', size: '108% auto' },
+    points: [['Just add a handle', 'Every LIVE is recorded automatically, with no creator logins.'], ['See what works', 'Find out what grows your LIVEs.'], ['Regular reports', 'A new report on the 15th and last day of every month.']],
     icon: '📊',
     category: 'Creator tools',
     status: 'soon',
@@ -105,6 +127,8 @@ window.PRODUCTS = [
   {
     id: 'streetfolk',
     name: 'Street Folk',
+    tagline: 'A multiplayer life sim.',
+    points: [['Make it yours', 'Create a character, claim a lot, then build and furnish your home.'], ['Live in the neighborhood', 'Work jobs, earn credits and keep up with everyday needs.'], ['Streamer Mode', 'Made for playing live.']],
     icon: '🏘️',
     category: 'Games',
     status: 'soon',
@@ -113,6 +137,9 @@ window.PRODUCTS = [
   {
     id: 'chip',
     name: 'Chip',
+    tagline: 'A hands-free AI co-pilot for your PC.',
+    shot: { src: '/assets/shots/chip.jpg', pos: '50% 50%', size: 'cover' },
+    points: [['Hands-free voice control', 'Talk to your PC and let it do the work.'], ['Desktop automation', 'Hand off the repetitive jobs.'], ['Runs your stream', 'Real-time OBS scene and graphic direction.']],
     icon: '🎛️',
     category: 'AI & automation',
     status: 'soon',

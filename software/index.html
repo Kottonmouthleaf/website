@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Software | 4Leaf Software &amp; Development</title>
+  <meta name="description" content="Apps, tools and guides from 4Leaf Software &amp; Development: ready to use today, and on the way." />
+  <meta property="og:title" content="Software | 4Leaf Software &amp; Development" />
+  <meta property="og:description" content="Apps, tools and guides from 4Leaf Software &amp; Development: ready to use today, and on the way." />
+  <meta property="og:image" content="https://4leafsoftware.com/assets/logo.png" />
+  <meta name="theme-color" content="#0b0d0c" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
+  <link rel="stylesheet" href="/site.css?v=1" />
+</head>
+<body>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name">4Leaf Software &amp; Development</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/software/" aria-current="page">Software</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="head"><h1>Software</h1><p id="intro">Apps, tools and guides.</p></div>
+    <noscript><p>Turn on JavaScript to see our software.</p></noscript>
+    <div class="tiles" id="ready"></div>
+    <h2 class="tiles-title" id="soon-title" hidden>Coming soon</h2>
+    <div class="tiles" id="soon"></div>
+    <p class="also" id="also" hidden></p>
+    <div class="end"></div>
+  </main>
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
+  </footer>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+  <script src="/config.js"></script>
+  <script src="/products.js?v=15"></script>
+  <script src="/site.js?v=1"></script>
+  <script>
+    // Ready products first, then the ones in development. A product with no picture yet
+    // is listed in the "Also in the works" line until it gets a "shot" in products.js.
+    (function () {
+      const { PRODUCTS, tile, page, esc } = SITEUI, $ = id => document.getElementById(id);
+      const ready = PRODUCTS.filter(p => p.status !== 'soon'), soon = PRODUCTS.filter(p => p.status === 'soon');
+      const words = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+      $('intro').textContent = (words[ready.length] || ready.length) + (ready.length === 1 ? ' is' : ' are') + ' ready to use today.' + (soon.length ? ' The rest are being built.' : '');
+      const pic = p => p.shot ? p : Object.assign({}, p, { shot: { src: '/assets/logo.png', size: 'auto 60%' } });
+      $('ready').innerHTML = ready.map(pic).map(tile).join('');
+      $('soon').innerHTML = soon.filter(p => p.shot).map(tile).join('');
+      $('soon-title').hidden = !soon.length;
+      const rest = soon.filter(p => !p.shot);
+      $('also').hidden = !rest.length;
+      $('also').innerHTML = 'Also in the works: ' + rest.map(p => '<a href="' + page(p) + '">' + esc(p.name) + '</a>, ' + esc(p.tagline.charAt(0).toLowerCase() + p.tagline.slice(1).replace(/\.$/, ''))).join(', and ') + '.';
+    })();
+  </script>
+</body>
+</html>
