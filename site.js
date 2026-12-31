@@ -41,14 +41,14 @@ window.SITEUI = (function () {
     return p.link ? '<a class="btn btn-primary btn-lg" href="' + esc(p.link.href) + '"' + ext(p.link.href) + '>' + esc(p.link.text.replace(/\s*→$/, '')) + '</a>' : '';
   }
 
-  // One tile on the Software page. Finished products get one button.
+  // One cover on the Software page. Every product gets the same size spot.
   function tile(p) {
-    let btn = '';
-    if (p.status !== 'soon') btn = p.link
-      ? '<a class="btn btn-primary btn-lg" href="' + esc(p.link.href) + '"' + ext(p.link.href) + ' aria-label="Open ' + esc(p.name) + '">Open</a>'
-      : '<a class="btn btn-primary btn-lg" href="' + page(p) + '" aria-label="Download ' + esc(p.name) + '">Download</a>';
-    return '<article class="tile" data-id="' + esc(p.id) + '"><a class="shot" href="' + page(p) + '" tabindex="-1" aria-hidden="true" style="' + shotStyle(p) + '"></a>' +
-      '<h3><a href="' + page(p) + '">' + esc(p.name) + '</a></h3><p>' + esc(p.tagline || p.summary) + '</p>' + btn + '</article>';
+    const out = p.status !== 'soon', href = out && p.link ? p.link.href : page(p);
+    return '<article class="tile"><a class="cover" href="' + page(p) + '" tabindex="-1" aria-hidden="true">' +
+      (p.cover ? '<img src="' + esc(p.cover) + '" alt="" width="720" height="900" />' : '<span>' + esc(p.name) + '</span>') + '</a>' +
+      '<h2><a href="' + page(p) + '">' + esc(p.name) + '</a></h2><p>' + esc(p.tagline || p.summary) + '</p>' +
+      (out ? '<a class="btn btn-primary" href="' + esc(href) + '"' + ext(href) + ' aria-label="' + (p.link ? 'Open ' : 'Download ') + esc(p.name) + '">' + (p.link ? 'Open' : 'Download') + '</a>'
+           : '<span class="soon">Coming soon</span>') + '</article>';
   }
   return { PRODUCTS, S, esc, page, shotStyle, actions, tile };
 })();

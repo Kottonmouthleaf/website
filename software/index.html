@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=4" />
-  <link rel="stylesheet" href="/site.css?v=1" />
+  <link rel="stylesheet" href="/site.css?v=2" />
 </head>
 <body>
   <header class="nav">
@@ -31,12 +31,9 @@
     </nav>
   </header>
   <main class="wrap">
-    <div class="head"><h1>Software</h1><p id="intro">Apps, tools and guides.</p></div>
+    <div class="head"><h1>Software</h1><p>Everything we make, out now and on the way.</p></div>
     <noscript><p>Turn on JavaScript to see our software.</p></noscript>
-    <div class="tiles" id="ready"></div>
-    <h2 class="tiles-title" id="soon-title" hidden>Coming soon</h2>
-    <div class="tiles" id="soon"></div>
-    <p class="also" id="also" hidden></p>
+    <div class="tiles" id="all"></div>
     <div class="end"></div>
   </main>
   <footer class="footer">
@@ -44,23 +41,13 @@
   </footer>
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="/config.js"></script>
-  <script src="/products.js?v=15"></script>
-  <script src="/site.js?v=1"></script>
+  <script src="/products.js?v=16"></script>
+  <script src="/site.js?v=2"></script>
   <script>
-    // Ready products first, then the ones in development. A product with no picture yet
-    // is listed in the "Also in the works" line until it gets a "shot" in products.js.
+    // Every product in products.js, in the same order, all the same size.
     (function () {
-      const { PRODUCTS, tile, page, esc } = SITEUI, $ = id => document.getElementById(id);
-      const ready = PRODUCTS.filter(p => p.status !== 'soon'), soon = PRODUCTS.filter(p => p.status === 'soon');
-      const words = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-      $('intro').textContent = (words[ready.length] || ready.length) + (ready.length === 1 ? ' is' : ' are') + ' ready to use today.' + (soon.length ? ' The rest are being built.' : '');
-      const pic = p => p.shot ? p : Object.assign({}, p, { shot: { src: '/assets/logo.png', size: 'auto 60%' } });
-      $('ready').innerHTML = ready.map(pic).map(tile).join('');
-      $('soon').innerHTML = soon.filter(p => p.shot).map(tile).join('');
-      $('soon-title').hidden = !soon.length;
-      const rest = soon.filter(p => !p.shot);
-      $('also').hidden = !rest.length;
-      $('also').innerHTML = 'Also in the works: ' + rest.map(p => '<a href="' + page(p) + '">' + esc(p.name) + '</a>, ' + esc(p.tagline.charAt(0).toLowerCase() + p.tagline.slice(1).replace(/\.$/, ''))).join(', and ') + '.';
+      const { PRODUCTS, tile } = SITEUI;
+      document.getElementById('all').innerHTML = PRODUCTS.map(tile).join('');
     })();
   </script>
 </body>

@@ -11,9 +11,9 @@
 //   status      'available', 'beta' or 'soon' (coming soon)
 //   platforms   where it runs, e.g. ['Windows', 'Android', 'iOS', 'Web']
 //   tagline     a few words, shown on the Software page
-//   shot        (optional) picture: { src: '/assets/shots/x.jpg', pos: '50% 50%', size: 'cover' }
+//   cover       (optional) tall 720x900 picture for the Software page. Without one, the name is shown.
+//   shot        (optional) picture for the product's own page: { src: '/assets/shots/x.jpg', pos: '50% 50%', size: 'cover' }
 //               wide: true shows a wide screenshot uncropped on the product's own page.
-//               Without one, a "soon" product is listed in the "Also in the works" line.
 //   points      (optional) three short [title, text] pairs for the product's own page
 //   summary     a sentence or two about it, shown on the product's own page
 //   link        (optional) main button: { text: 'Open →', href: 'https://...' }
@@ -44,6 +44,7 @@ window.PRODUCTS = [
     id: 'leafious',
     name: 'Leafious',
     tagline: 'Alerts, chat commands and gift actions for live streamers.',
+    cover: '/assets/covers/leafious.jpg',
     shot: { src: '/assets/shots/leafious.jpg', pos: '50% 40%', size: 'cover' },
     points: [['Alerts and gift actions', 'Show alerts and set off actions when gifts come in.'], ['Chat commands', 'Run chat commands and moderation from the same app.'], ['One app for every stream', 'Works across TikTok, Twitch, YouTube, Kick and more.']],
     icon: '⚡',
@@ -61,6 +62,7 @@ window.PRODUCTS = [
     id: 'codex',
     name: 'The Enigma Codex',
     tagline: 'The TikTok LIVE strategy book.',
+    cover: '/assets/covers/codex.jpg',
     shot: { src: '/assets/videos/codex-intro.jpg' },
     points: [['Grow your audience', 'Practical, tested playbooks you can use right away.'], ['Run better LIVEs', 'Clear plans for before, during and after you go live.'], ['Build a community', 'Turn viewers into people who come back.']],
     icon: '📖',
@@ -76,6 +78,7 @@ window.PRODUCTS = [
     id: 'gearleaf',
     name: 'Gearleaf',
     tagline: 'Shop management for independent mechanics.',
+    cover: '/assets/covers/gearleaf.jpg',
     shot: { src: '/assets/shots/gearleaf.jpg', pos: '0 0', size: 'cover', wide: true },
     points: [['Instant repair orders', 'Find a customer or car and start a ticket in seconds.'], ['Parts lookup built in', 'Identifix and parts lookup stay docked next to the ticket.'], ['Backed up for you', 'One click saves everything to Google Drive.']],
     icon: '🔧',
@@ -91,6 +94,8 @@ window.PRODUCTS = [
     id: 'leafcast',
     name: 'Leafcast',
     tagline: 'Avatar face tracking.',
+    cover: '/assets/covers/leafcast.jpg',
+    shot: { src: '/assets/shots/leafcast.jpg' },
     points: [['Bring your own character', 'Put your character on camera in real time.'], ['Expression tracking', 'Your avatar follows your face.'], ['Head tracking', 'It moves when you move.']],
     icon: '🎭',
     category: 'Creator tools',
@@ -102,6 +107,7 @@ window.PRODUCTS = [
     id: 'ringside',
     name: 'Ringside',
     tagline: 'A battle board for TikTok LIVE.',
+    cover: '/assets/covers/ringside.jpg',
     shot: { src: '/assets/shots/ringside.jpg', pos: '50% 34%', size: 'cover' },
     points: [['Open challenges', 'Post PK challenges and lock in fight cards.'], ['Automatic scores', 'Battle scores are tracked for you.'], ['Leaderboards', 'Climb the creator and agency rankings.']],
     icon: '🥊',
@@ -115,6 +121,7 @@ window.PRODUCTS = [
     id: 'statdrop',
     name: 'Statdrop',
     tagline: 'TikTok LIVE stats, recorded for you.',
+    cover: '/assets/covers/statdrop.jpg',
     shot: { src: '/assets/shots/statdrop.jpg', pos: '50% 42%', size: '108% auto' },
     points: [['Just add a handle', 'Every LIVE is recorded automatically, with no creator logins.'], ['See what works', 'Find out what grows your LIVEs.'], ['Regular reports', 'A new report on the 15th and last day of every month.']],
     icon: '📊',
@@ -128,6 +135,8 @@ window.PRODUCTS = [
     id: 'streetfolk',
     name: 'Street Folk',
     tagline: 'A multiplayer life sim.',
+    cover: '/assets/covers/streetfolk.jpg',
+    shot: { src: '/assets/shots/streetfolk.jpg' },
     points: [['Make it yours', 'Create a character, claim a lot, then build and furnish your home.'], ['Live in the neighborhood', 'Work jobs, earn credits and keep up with everyday needs.'], ['Streamer Mode', 'Made for playing live.']],
     icon: '🏘️',
     category: 'Games',
@@ -138,6 +147,7 @@ window.PRODUCTS = [
     id: 'chip',
     name: 'Chip',
     tagline: 'A hands-free AI co-pilot for your PC.',
+    cover: '/assets/covers/chip.jpg',
     shot: { src: '/assets/shots/chip.jpg', pos: '50% 50%', size: 'cover' },
     points: [['Hands-free voice control', 'Talk to your PC and let it do the work.'], ['Desktop automation', 'Hand off the repetitive jobs.'], ['Runs your stream', 'Real-time OBS scene and graphic direction.']],
     icon: '🎛️',
