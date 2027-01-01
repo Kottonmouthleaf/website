@@ -148,8 +148,10 @@ window.PRODUCTS = [
     platforms: ['Windows'],
     summary: 'A multiplayer life sim set in a shared city. Create your own character, work jobs, run a business, buy and furnish a home and keep up with everyday needs, alone or with friends. Includes a Streamer Mode for playing live.',
     stage: 'Early Access Beta',
-    note: 'Early version for Windows 10 or 11 with a DirectX 12 graphics card. The setup file downloads about 3.5 GB more while it installs and needs about 8 GB of free space. Grown-up characters can visit bars, a casino and a cannabis shop. Windows may show an "unknown publisher" warning, because this early version isn\'t signed yet.',
+    note: 'Early version for Windows 10 or 11 with a DirectX 12 graphics card. The setup file downloads about 3.5 GB more while it installs and needs about 8 GB of free space. Grown-up characters can visit bars, a casino and a cannabis shop. Windows may show an "unknown publisher" warning, because this early version isn\'t signed yet. It\'s free during the beta. Later it becomes a paid game, and you\'ll need to buy it then to keep playing.',
     downloads: 'streetfolk',
+    // Free or paid is switched in 4Leaf Admin (Street Folk tab), not here. Paid sends people to this page.
+    storePage: '/streetfolk/',
     // The newest version: change both when a new one is out.
     release: { version: 'v0.8.0', windows: 'StreetFolk-Setup-0.8.0.exe' },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/streetfolk-updates' }

@@ -44,7 +44,7 @@
   </footer>
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script src="/config.js"></script>
-  <script src="/products.js?v=19"></script>
+  <script src="/products.js?v=20"></script>
   <script src="/site.js?v=4"></script>
   <script>
     // One page for every product:  /product/?p=<id from products.js>
@@ -68,6 +68,13 @@
         $('top').insertAdjacentHTML('beforeend', '<div><div class="media"><div class="shot' + (p.shot.wide ? ' wide' : '') + '" role="img" aria-label="' + esc(p.name) + ' screen" style="' + shotStyle(p) + '"></div></div>' +
           (p.video ? '<button class="watch" type="button" id="watch">▶ Watch the intro' + (p.video.length ? ' (' + esc(p.video.length) + ')' : '') + '</button>' : '') + '</div>');
       } else $('top').classList.add('plain');
+      // Free or paid is switched in 4Leaf Admin, so ask the store.
+      if (p.storePage && p.release) fetch('/api/store/config').then(r => r.json()).then(c => {
+        const s = c.products && c.products[p.id];
+        if (!s || !s.live || !(Number(s.lifetime_price) > 0)) return;
+        $('actions').innerHTML = '<p class="beta-caption">$' + esc(s.lifetime_price) + ', one time. Every update included.</p><div class="platform-btns"><a class="btn btn-primary" href="' + esc(p.storePage) + '">Buy ' + esc(p.name) + '</a>' +
+          Object.keys(p.release).filter(k => k !== 'version').map(k => '<a class="btn btn-ghost" href="/files/' + esc(p.id + '/' + p.release.version + '/' + p.release[k]) + '">I have a key: download</a>').join('') + '</div><p class="beta-note">' + esc((p.note || '').split(' It\'s free during')[0]) + '</p>';
+      }).catch(() => {});
       if (p.points) { $('points').hidden = false; $('points').innerHTML = p.points.map(x => '<div><h2>' + esc(x[0]) + '</h2><p>' + esc(x[1]) + '</p></div>').join(''); }
 
       if (!p.video || !p.shot) return;

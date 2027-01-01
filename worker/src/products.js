@@ -11,6 +11,7 @@
 //   lifetimePrice   one-time price in US dollars, as text ('299.00')
 //   updatesPrice    Update & Priority Support price, as text
 //   updatesInterval 'YEAR' or 'MONTH'
+//   ownerSwitch     true = no liveFlag: the owner switches it between free and paid in 4Leaf Admin. One price, every update included.
 //   maxActivations  how many PCs one license can run on at once
 export const PRODUCTS = {
   gearleaf: {
@@ -21,6 +22,15 @@ export const PRODUCTS = {
     lifetimePrice: '299.00',
     updatesPrice: '99.00',
     updatesInterval: 'YEAR',
+    maxActivations: 2
+  },
+  // Free while in beta. The owner turns it paid (and back) in 4Leaf Admin, which also sets the price:
+  // see "free or paid" in index.js. The game asks /api/streetfolk/v1/access every time it starts.
+  streetfolk: {
+    name: 'Street Folk',
+    keyPrefix: 'SF',
+    ownerSwitch: true,
+    lifetimePrice: '0.00',
     maxActivations: 2
   }
 };

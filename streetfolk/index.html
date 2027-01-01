@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buy Street Folk | 4Leaf</title>
+  <meta name="description" content="Street Folk, a multiplayer life sim for Windows." />
+  <meta name="theme-color" content="#060d08" />
+  <link rel="icon" href="/assets/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/store.css?v=3" />
+  <link rel="stylesheet" href="/site.css?v=7" />
+  <script defer src="/bg.js?v=1"></script>
+</head>
+<body>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <header class="nav">
+    <a href="/" class="brand">
+      <img src="/assets/logo.png" alt="" class="brand-logo" onerror="this.remove()" />
+      <span class="brand-name">4Leaf Software &amp; Development</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/software/" aria-current="page">Software</a>
+      <a href="/patch-notes.html">Patch Notes</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
+    </nav>
+  </header>
+  <main class="page">
+    <section class="product-hero">
+      <div>
+        <p class="kicker">Early Access Beta for Windows</p>
+        <h1>Street Folk</h1>
+        <p class="lead">A multiplayer life sim set in a shared city. Create your own character, work jobs, run a business, buy and furnish a home and keep up with everyday needs, alone or with friends.</p>
+        <div class="row"><a class="btn btn-primary btn-lg" href="#buy" id="hero-buy" hidden>Buy Street Folk</a></div>
+      </div>
+      <div class="panel"><div class="panel-body">
+        <div class="price" id="hero-price" hidden><span class="js-life"></span> <small>one time</small></div>
+        <ul class="checklist">
+          <li>Every update included</li>
+          <li>Works on <span class="js-acts">2</span> of your PCs</li>
+          <li>Played the free beta? Your city and characters are still on your PC and carry on where you left off.</li>
+          <li>Windows 10 or 11 with a DirectX 12 graphics card. The game needs the internet now and then to check your key.</li>
+          <li>Grown-up characters can visit bars, a casino and a cannabis shop</li>
+        </ul>
+      </div></div>
+    </section>
+
+    <section id="buy" class="section" style="padding-left:0;padding-right:0">
+      <div class="panel" style="margin-top:24px" id="checkout">
+        <div class="panel-body" id="checkout-soon">
+          <h2>Street Folk is free right now</h2>
+          <p class="muted">There is nothing to buy during the beta. Just download it and play.</p>
+          <div><a class="btn btn-primary" href="/get/?p=streetfolk&amp;platform=windows">Download for Windows</a></div>
+        </div>
+        <form class="panel-body" id="checkout-form" hidden novalidate>
+          <h2>Get your key</h2>
+          <div class="grid-2">
+            <label class="field">Your name (optional)<input id="f-name" autocomplete="name" maxlength="100" /></label>
+            <label class="field">Email for your key<input id="f-email" type="email" autocomplete="email" required maxlength="200" /></label>
+          </div>
+          <label class="field">State<select id="f-state" required><option value="">Choose your state</option></select></label>
+          <p class="muted small" id="f-tax" hidden></p>
+          <p class="muted small">Your key appears right after payment. Use this email to sign in to your account later.</p>
+          <p class="muted small">This is a <b>one-time payment</b> that never renews. Digital sales are generally final; see the <a href="/terms/#sales">refund terms</a>.</p>
+          <label class="agree"><input type="checkbox" id="f-agree-terms" /><span>I have read and agree to the <a href="/terms/" target="_blank" rel="noopener">Terms of Service</a>.</span></label>
+          <label class="agree"><input type="checkbox" id="f-agree-privacy" /><span>I have read and agree to the <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+          <div id="checkout-msg" class="notice err" hidden></div>
+          <div id="paypal-buttons" style="max-width:420px"></div>
+        </form>
+        <div class="panel-body" id="checkout-done" hidden>
+          <h2>Thank you! Here's your key</h2>
+          <div class="key-box" id="done-key"></div>
+          <p class="muted">We also saved it to your account. Sign in anytime at <a class="accent" href="/account/">4leafsoftware.com/account</a> with <b id="done-email"></b> and this key.</p>
+          <p class="muted">Start Street Folk and type this key in when it asks.</p>
+          <div class="notice warn" id="done-pending" hidden>PayPal is still clearing your payment. Your key works as soon as it finishes, usually within minutes.</div>
+          <div class="row"><a class="btn btn-primary" id="done-get" href="/account/">Download the game</a><a class="btn btn-ghost" href="/account/">My account</a></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq" style="padding-left:0;padding-right:0">
+      <h2 class="section-title">Questions</h2>
+      <details><summary>I already have the game. What do I do after buying?</summary><p>Start the game, type in your key and carry on. There is nothing to download again and nothing is lost.</p></details>
+      <details><summary>Do my friends need their own key?</summary><p>Yes, everybody who plays needs one, also to join somebody's city.</p></details>
+      <details><summary>I got a new PC. How do I move my key?</summary><p>Sign in to <a class="accent" href="/account/">your account</a>, remove the old PC, then type the key in on the new one.</p></details>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/products.js?v=20"></script>
+  <script src="/store.js?v=1"></script>
+  <script>
+  (async function () {
+    const { api, esc, STATES, loadPayPal } = STORE;
+    const PRODUCT = 'streetfolk'; // free or paid is switched in 4Leaf Admin; the store server says which
+    const $ = id => document.getElementById(id);
+    $('f-state').insertAdjacentHTML('beforeend', STATES.map(s => '<option>' + esc(s) + '</option>').join(''));
+
+    let cfg = null;
+    try { cfg = await api('/store/config'); } catch (e) { }
+    const p = cfg && cfg.products && cfg.products[PRODUCT];
+    if (p) {
+      const money = v => '$' + (Number(v) % 1 ? Number(v).toFixed(2) : Number(v));
+      document.querySelectorAll('.js-life').forEach(e => e.textContent = money(p.lifetime_price));
+      document.querySelectorAll('.js-acts').forEach(e => e.textContent = p.max_activations);
+    }
+    if (!p) { $('checkout-soon').innerHTML = '<h2>We couldn\'t reach the store</h2><p class="muted">Check your connection and refresh the page.</p>'; return; }
+    if (!p.live || !cfg.paypal_client_id) return;
+
+    const rel = ((window.PRODUCTS || []).find(x => x.id === PRODUCT) || {}).release;
+    if (rel) $('done-get').href = '/files/' + PRODUCT + '/' + rel.version + '/' + rel.windows;
+    $('hero-buy').hidden = $('hero-price').hidden = false;
+    $('checkout-soon').hidden = true; $('checkout-form').hidden = false;
+
+    const msg = t => { $('checkout-msg').textContent = t; $('checkout-msg').hidden = !t; };
+    const fields = () => ({ product_id: PRODUCT, name: $('f-name').value.trim(), email: $('f-email').value.trim(), state: $('f-state').value });
+    const agreed = () => $('f-agree-terms').checked && $('f-agree-privacy').checked;
+    const valid = () => { const f = fields(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) && f.state && agreed(); };
+    // Illinois buyers pay Illinois sales tax (4Leaf is in Illinois). Shown before paying.
+    const showTax = () => {
+      const t = cfg.sales_tax, st = $('f-state').value, on = !!(t && st === t.state);
+      $('f-tax').hidden = !on;
+      if (on) { const price = Number(p.lifetime_price), tax = Math.round(price * Number(t.rate)) / 100;
+        $('f-tax').innerHTML = 'Illinois sales tax (' + esc(t.rate) + '%): <b>$' + tax.toFixed(2) + '</b>. Total today: <b>$' + (price + tax).toFixed(2) + '</b>.'; }
+    };
+    $('f-state').addEventListener('change', showTax);
+
+    try {
+      const paypal = await loadPayPal(cfg.paypal_client_id, { intent: 'capture' });
+      paypal.Buttons({
+        style: { layout: 'vertical', shape: 'rect', label: 'pay' },
+        onInit(data, actions) {
+          const set = () => valid() ? actions.enable() : actions.disable();
+          set(); ['f-email', 'f-state'].forEach(id => $(id).addEventListener('input', set)); ['f-state', 'f-agree-terms', 'f-agree-privacy'].forEach(id => $(id).addEventListener('change', set));
+        },
+        onClick() {
+          const f = fields();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email) || !f.state) msg('Enter your email and choose your state first.');
+          else if (!agreed()) msg('Please check both boxes to agree to the Terms of Service and Privacy Policy.');
+          else msg('');
+        },
+        async createOrder() { if (!valid()) throw new Error('Agree to the terms first.'); msg(''); return (await api('/checkout/create-order', { body: fields() })).id; },
+        async onApprove(data, actions) {
+          try {
+            const r = await api('/checkout/capture', { body: { order_id: data.orderID } });
+            sessionStorage.setItem('acct', r.account_token);
+            $('done-key').textContent = r.license_key; $('done-email').textContent = r.email;
+            $('done-pending').hidden = r.status !== 'pending';
+            $('checkout-form').hidden = true; $('checkout-done').hidden = false;
+            $('checkout').scrollIntoView({ behavior: 'smooth' });
+          } catch (e) {
+            if (e.data && e.data.restart) return actions.restart();
+            msg(e.message + ' If money left your account, email us and we will sort it out right away.');
+          }
+        },
+        onError() { msg('PayPal ran into a problem. Please try again.'); }
+      }).render('#paypal-buttons');
+    } catch (e) { msg(e.message); }
+  })();
+  </script>
+
+  <footer class="footer">
+    <div class="footer-copy"><span>© <span id="year"></span> 4Leaf Software &amp; Development</span><span class="legal-links"><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/account/">My account</a></span></div>
+  </footer>
+</body>
+</html>

@@ -61,6 +61,8 @@ async function route(req, env, ctx) {
   const app = p.match(/^\/api\/([a-z0-9-]+)\/v1\/(activate|check)$/);
   if (app && m === 'POST') return appLicense(req, env, app[1], app[2]);
   // Opening the base address in a browser shows that the server is up.
+  const gate = p.match(/^\/api\/([a-z0-9-]+)\/v1\/access$/);
+  if (gate && m === 'POST' && Object.hasOwn(PRODUCTS, gate[1]) && PRODUCTS[gate[1]].ownerSwitch) return appAccess(req, env, gate[1]);
   const appBase = p.match(/^\/api\/([a-z0-9-]+)\/v1(\/(activate|check))?\/?$/);
   if (appBase && m === 'GET' && PRODUCTS[appBase[1]]) {
     const base = url.origin + '/api/' + appBase[1] + '/v1';
@@ -92,6 +94,7 @@ async function route(req, env, ctx) {
     if (p === '/api/admin/free-licenses/revoke' && m === 'POST') return revokeFreeLicense(req, env);
     if (p === '/api/admin/releases' && m === 'PUT') return uploadRelease(req, url, env);
     if (p === '/api/admin/prices' && m === 'POST') return savePrices(req, env);
+    if (p === '/api/admin/access' && m === 'POST') return saveAccess(req, env);
     if (p === '/api/admin/app-update' && m === 'GET') return appUpdates(env);
     if (p === '/api/admin/app-update/download' && m === 'GET') return appUpdateDownload(url, env);
     if (p === '/api/admin/customer' && m === 'GET') return findCustomer(url, env);
@@ -160,6 +163,7 @@ async function setSetting(env, key, value) {
 let liveCache = { at: 0, text: '' };
 async function isLive(env, id) {
   const prod = product(id);
+  if (prod.ownerSwitch) return (await access(env, id)).mode === 'paid';
   if (env.FORCE_LIVE && env.FORCE_LIVE.split(',').includes(id)) return true;
   if (Date.now() - liveCache.at > 60000) {
     try {
@@ -169,6 +173,53 @@ async function isLive(env, id) {
     } catch { /* keep old value */ }
   }
   return new RegExp(prod.liveFlag + '\\s*:\\s*true\\b').test(liveCache.text);
+}
+
+// ---------- free or paid (products with ownerSwitch) ----------
+// One settings row per product, written only by the owner in 4Leaf Admin. Free is the default.
+// Paid: the website sells it and every copy, downloaded before or after, needs a key. Free: every copy just runs.
+async function access(env, id) {
+  let a = null;
+  try { a = JSON.parse(await setting(env, 'access:' + id) || 'null'); } catch { a = null; }
+  return { mode: a && a.mode === 'paid' ? 'paid' : 'free', message: (a && a.message) || '', since: (a && a.since) || null };
+}
+
+async function saveAccess(req, env) {
+  const b = await body(req);
+  const id = String(b.product_id || '');
+  if (!product(id).ownerSwitch) fail(400, 'This program has no free/paid switch.');
+  if (b.mode !== 'free' && b.mode !== 'paid') fail(400, 'Choose free or paid.');
+  const old = await access(env, id);
+  if (b.mode === 'paid') {
+    if (!(Number((await priced(env, id)).lifetimePrice) > 0)) fail(400, 'Set a price first.');
+    // Never lock people out while they have no way to buy.
+    try { await paypalToken(env); } catch { fail(400, 'PayPal isn\'t connected, so nobody could buy it. Check the PayPal page first.'); }
+    if (ppEnv(env) === 'live' && !await setting(env, 'webhook:live')) fail(400, 'PayPal payment alerts are off. Turn them on from the PayPal page first.');
+  }
+  await setSetting(env, 'access:' + id, JSON.stringify({ mode: b.mode, message: String(b.message || '').trim().slice(0, 200), since: old.mode === b.mode && old.since ? old.since : now() }));
+  return json({ ok: true, ...await access(env, id) });
+}
+
+// The game: POST { install_id, nonce, app_version, license_key?, machine? } at every start.
+// The answer is signed, so the game can keep it for a while and nobody can write their own.
+async function appAccess(req, env, id) {
+  const b = await body(req);
+  const install = String(b.install_id || '').slice(0, 128);
+  if (!install) fail(400, 'install_id is required');
+  const a = await access(env, id);
+  const out = { product_id: id, install_id: install, nonce: String(b.nonce || '').slice(0, 64), mode: a.mode, allowed: a.mode === 'free', status: a.mode, price: '', message: '', issued_at: now() };
+  if (a.mode === 'paid') {
+    out.price = (await priced(env, id)).lifetimePrice;
+    out.message = a.message;
+    if (String(b.license_key || '').trim()) {
+      const r = await (await appLicense({ json: async () => b }, env, id, 'check')).json();
+      out.status = r.status; out.allowed = r.status === 'active';
+      if (!out.allowed) out.message = r.message || '';
+    }
+  }
+  const payload = JSON.stringify(out);
+  const { privateKey } = await signingKeys(env);
+  return json({ payload, signature: b64(await crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new TextEncoder().encode(payload))) });
 }
 
 // ---------- PayPal ----------
@@ -225,8 +276,10 @@ async function storeConfig(env) {
   const products = {};
   for (const id of Object.keys(PRODUCTS)) {
     const p = await priced(env, id);
-    products[id] = { name: p.name, live: await isLive(env, id), lifetime_price: p.lifetimePrice,
-      updates_price: p.updatesPrice, updates_interval: p.updatesInterval, max_activations: p.maxActivations };
+    const live = await isLive(env, id);
+    // A product with the free/paid switch costs nothing while it's free, so /get/ stays its $0 checkout.
+    products[id] = { name: p.name, live, lifetime_price: p.ownerSwitch && !live ? '0.00' : p.lifetimePrice,
+      updates_price: p.updatesPrice || null, updates_interval: p.updatesInterval || null, max_activations: p.maxActivations };
   }
   let clientId = null;
   try { clientId = (await paypalCreds(env)).id; } catch { }
@@ -301,13 +354,14 @@ async function issueLicense(env, pend, order, cap) {
   const existing = await env.DB.prepare('SELECT * FROM licenses WHERE paypal_capture_id = ?').bind(cap.id).first();
   if (existing) return existing;
   const when = cap.create_time || now();
+  const until = prod.ownerSwitch ? '2126-01-01T00:00:00.000Z' : when; // every update included
   const status = cap.status === 'COMPLETED' ? 'active' : 'pending';
   let key;
   for (let i = 0; i < 5; i++) {
     key = await newKey(prod);
     const r = await env.DB.prepare(`INSERT OR IGNORE INTO licenses (license_key, product_id, customer_email, customer_name, customer_state, status,
       purchased_at, updates_until, max_activations, paypal_order_id, paypal_capture_id, customer_country) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(key, pend.product_id, pend.customer_email, pend.customer_name, pend.customer_state, status, when, when,
+      .bind(key, pend.product_id, pend.customer_email, pend.customer_name, pend.customer_state, status, when, until,
         prod.maxActivations, order.id, cap.id, pend.customer_country || null).run();
     if (r.meta.changes) break;
     if (await env.DB.prepare('SELECT 1 FROM licenses WHERE paypal_capture_id = ?').bind(cap.id).first()) break;
@@ -402,6 +456,7 @@ async function planId(env, id) {
 async function createSubscription(req, env) {
   const b = await body(req);
   const lic = await licenseFor(env, b);
+  if (product(lic.product_id).ownerSwitch) fail(400, 'Updates are already included.');
   if (!await isLive(env, lic.product_id)) fail(403, 'Not on sale yet.');
   if (lic.status !== 'active') fail(400, 'This license is not active.');
   if (lic.subscription_id && lic.subscription_status === 'ACTIVE') fail(400, 'Updates are already active on this license.');
@@ -721,7 +776,7 @@ async function accountInfo(req, env) {
     out.push({ license_key: l.license_key, product_id: l.product_id, product_name: PRODUCTS[l.product_id]?.name || l.product_id,
       status: l.status, purchased_at: l.purchased_at, updates_until: l.updates_until, max_activations: l.max_activations,
       subscription_id: l.subscription_id, subscription_status: l.subscription_status, activations: acts, downloads, newer_versions: newer,
-      updates_price: pr?.updatesPrice, updates_interval: pr?.updatesInterval });
+      updates_price: pr?.updatesPrice, updates_interval: pr?.updatesInterval, get_page: PRODUCTS[l.product_id]?.ownerSwitch ? '/product/?p=' + l.product_id : null });
   }
   return json({ email, licenses: out });
 }
@@ -782,7 +837,8 @@ async function adminStatus(env) {
   try { await paypalToken({ ...env, PAYPAL_ENV: 'sandbox' }); sandbox = 'sandbox keys work'; } catch (e) { sandbox = e.message; }
   const products = {};
   for (const id of Object.keys(PRODUCTS)) { const p = await priced(env, id); products[id] = { name: p.name, live: await isLive(env, id), lifetime_price: p.lifetimePrice, updates_price: p.updatesPrice,
-    updates_interval: p.updatesInterval, default_lifetime_price: PRODUCTS[id].lifetimePrice, default_updates_price: PRODUCTS[id].updatesPrice }; }
+    updates_interval: p.updatesInterval, default_lifetime_price: PRODUCTS[id].lifetimePrice, default_updates_price: PRODUCTS[id].updatesPrice,
+    ...(p.ownerSwitch ? { access: await access(env, id) } : {}) }; }
   return json({ paypal, paypal_sandbox: sandbox, paypal_env: ppEnv(env), webhook: !!await setting(env, 'webhook:' + ppEnv(env)), downloads_storage: !!env.FILES, products,
     licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE COALESCE(source,'paypal') <> 'free'").first()).n,
     free_licenses: (await env.DB.prepare("SELECT COUNT(*) AS n FROM licenses WHERE source = 'free' AND status = 'active'").first()).n,
@@ -850,7 +906,7 @@ async function connectPaypal(env) {
   else if (events.some(e => !(hook.event_types || []).some(t => t.name === e)))
     await pp(env, 'PATCH', '/v1/notifications/webhooks/' + encodeURIComponent(hook.id), [{ op: 'replace', path: '/event_types', value: events.map(name => ({ name })) }]);
   await setSetting(env, 'webhook:' + ppEnv(env), hook.id);
-  for (const id of Object.keys(PRODUCTS)) await planId(env, id);
+  for (const id of Object.keys(PRODUCTS)) if (PRODUCTS[id].updatesPrice) await planId(env, id);
   return json({ ok: true });
 }
 
@@ -938,7 +994,14 @@ async function savePrices(req, env) {
   const b = await body(req);
   const id = String(b.product_id || ''); product(id);
   const ok = v => /^\d{1,5}(\.\d{1,2})?$/.test(String(v || '')) && Number(v) > 0;
+  const own = product(id).ownerSwitch;
+  if (own && (b.reset || !ok(b.lifetime_price)) && await isLive(env, id)) fail(400, 'It is on sale right now, so it needs a price. Switch it to free first.');
   if (b.reset) { await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind('price:' + id).run(); return json({ ok: true }); }
+  if (own) {
+    if (!ok(b.lifetime_price)) fail(400, 'Check the price: use a number like 19.99');
+    await setSetting(env, 'price:' + id, JSON.stringify({ lifetime: Number(b.lifetime_price).toFixed(2), at: now() }));
+    return json({ ok: true });
+  }
   if (!ok(b.lifetime_price) || !ok(b.updates_price)) fail(400, 'Check the prices: use numbers like 299 or 99.00');
   await setSetting(env, 'price:' + id, JSON.stringify({ lifetime: Number(b.lifetime_price).toFixed(2), updates: Number(b.updates_price).toFixed(2), at: now() }));
   return json({ ok: true });

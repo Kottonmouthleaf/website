@@ -75,12 +75,14 @@
     function licenseHtml(l) {
       const subActive = l.subscription_status === 'ACTIVE';
       const per = l.updates_interval === 'MONTH' ? 'month' : 'year';
-      const dl = l.downloads.length ? '<table class="data"><thead><tr><th>Version</th><th>Released</th><th class="num">Size</th><th></th></tr></thead><tbody>' +
+      // One price, every update included; the setup file is the same for everybody and the game asks for the key.
+      const whole = l.get_page;
+      const dl = whole ? '<p><a class="btn btn-primary btn-sm" href="' + esc(whole) + '">Download</a></p><p class="muted small">Type this key in when the game asks for it.</p>' : l.downloads.length ? '<table class="data"><thead><tr><th>Version</th><th>Released</th><th class="num">Size</th><th></th></tr></thead><tbody>' +
         l.downloads.map((d, i) => '<tr><td class="mono">' + esc(d.version) + (i === 0 ? ' <span class="tag">newest for you</span>' : '') + '</td><td>' + esc(date(d.released_at)) + '</td><td class="num">' + esc(size(d.size)) +
           '</td><td class="num"><a class="btn btn-primary btn-sm" href="' + esc(d.url) + '">Download</a></td></tr>').join('') + '</tbody></table>'
         : '<p class="muted">' + (l.status === 'active' ? 'No download is ready yet. Check back soon.' : 'Downloads are not available for this license.') + '</p>';
       const acts = l.activations.length ? '<table class="data"><thead><tr><th>PC</th><th>Last used</th><th></th></tr></thead><tbody>' +
-        l.activations.map(a => '<tr><td>' + esc(a.machine_name || 'Shop PC') + '</td><td>' + esc(date(a.last_seen)) + '</td><td class="num"><button class="btn btn-danger btn-sm" data-reset="' + a.id + '" type="button">Remove PC</button></td></tr>').join('') + '</tbody></table>'
+        l.activations.map(a => '<tr><td>' + esc(a.machine_name || 'PC') + '</td><td>' + esc(date(a.last_seen)) + '</td><td class="num"><button class="btn btn-danger btn-sm" data-reset="' + a.id + '" type="button">Remove PC</button></td></tr>').join('') + '</tbody></table>'
         : '<p class="muted">Not activated on any PC yet.</p>';
       let sub;
       if (subActive) sub = '<p>Active. Updates included through <b>' + esc(date(l.updates_until)) + '</b>, then it renews.</p><div class="row"><button class="btn btn-ghost btn-sm" data-cancel="' + esc(l.license_key) + '" type="button">Cancel updates plan</button><a class="small-link" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener">Manage in PayPal</a></div>';
@@ -93,7 +95,7 @@
           '<div class="sub-btn" data-sub="' + esc(l.license_key) + '" style="max-width:360px"></div>' : '');
       return '<div class="panel"><div class="win-bar"><span class="dots"><i></i><i></i><i></i></span><span class="win-title">' + esc(l.product_id) + '</span><span class="badge ' + (l.status === 'active' ? 'badge-available' : 'badge-soon') + '">' + esc(STATUS[l.status] || l.status) + '</span></div>' +
         '<div class="panel-body"><h2>' + esc(l.product_name) + '</h2><div class="key-box">' + esc(l.license_key) + '</div><p class="muted small">Bought ' + esc(date(l.purchased_at)) + '. Works on ' + l.max_activations + ' PCs at a time.</p>' +
-        '<h3>Downloads</h3>' + dl + '<h3>Activated PCs</h3>' + acts + '<h3>Updates &amp; Priority Support</h3>' + sub + '</div></div>';
+        '<h3>Downloads</h3>' + dl + '<h3>Activated PCs</h3>' + acts + (whole ? '<p class="muted small">Every update is included.</p>' : '<h3>Updates &amp; Priority Support</h3>' + sub) + '</div></div>';
     }
 
     async function load() {
