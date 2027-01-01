@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=3" />
   <link rel="stylesheet" href="/store.css?v=3" />
-  <link rel="stylesheet" href="/site.css?v=6" />
+  <link rel="stylesheet" href="/site.css?v=7" />
   <script defer src="/bg.js?v=1"></script>
 </head>
 <body>
@@ -78,7 +78,7 @@
   </footer>
 
   <script src="/config.js"></script>
-  <script src="/products.js?v=18"></script>
+  <script src="/products.js?v=19"></script>
   <script src="/store.js?v=1"></script>
   <script>
   (async function () {
@@ -98,7 +98,7 @@
     if (!p) return unavailable('We couldn\'t find that program. Pick one from the products page.');
     $('title').textContent = 'Get ' + p.name;
     $('win-title').textContent = p.id + (version ? ' ' + version : '');
-    $('badge').textContent = p.trial ? p.trial.badge : p.status === 'beta' ? 'Free beta' : 'Free';
+    $('badge').textContent = p.trial ? p.trial.badge : p.stage ? p.stage : p.status === 'beta' ? 'Free beta' : 'Free';
     if (p.liveSwitch && !S[p.liveSwitch]) return unavailable(p.name + ' is coming soon.');
 
     // Only platforms switched on in config.js can be downloaded.

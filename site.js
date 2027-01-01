@@ -20,7 +20,7 @@ window.SITEUI = (function () {
     const on = k => L[k] && (k !== 'ios' || S.iosLink);
     const anyLive = keys.some(on), allLive = keys.every(on);
     const caption = p.trial && anyLive ? p.trial.text
-      : p.release && anyLive ? 'Free beta' : allLive ? '' : anyLive ? 'Free beta. Pick your platform:' : 'Invite-only beta. Apply for your platform:';
+      : p.release && anyLive ? 'Free to download' : allLive ? '' : anyLive ? 'Free beta. Pick your platform:' : 'Invite-only beta. Apply for your platform:';
     const btns = keys.map(k => {
       const name = NAMES[k];
       if (on(k)) return '<a class="btn btn-primary" href="/get/?p=' + esc(p.id) + '&amp;platform=' + k + '">Download for ' + name + '</a>';
@@ -44,7 +44,7 @@ window.SITEUI = (function () {
   // One cover on the Software page. Every product gets the same size spot.
   function tile(p) {
     const out = p.status !== 'soon', href = out && p.link ? p.link.href : page(p);
-    return '<article class="tile"><a class="cover" href="' + page(p) + '" tabindex="-1" aria-hidden="true">' +
+    return '<article class="tile">' + (p.stage && out ? '<span class="stage">' + esc(p.stage) + '</span>' : '') + '<a class="cover" href="' + page(p) + '" tabindex="-1" aria-hidden="true">' +
       (p.cover ? '<img src="' + esc(p.cover) + '" alt="" width="720" height="900" />' : '<span>' + esc(p.name) + '</span>') + '</a>' +
       '<h2><a href="' + page(p) + '">' + esc(p.name) + '</a></h2><p>' + esc(p.tagline || p.summary) + '</p>' +
       (out ? '<a class="btn btn-primary" href="' + esc(href) + '"' + ext(href) + ' aria-label="' + (p.link ? 'Open ' : 'Download ') + esc(p.name) + '">' + (p.link ? 'Open' : 'Download') + '</a>'

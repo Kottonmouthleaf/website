@@ -27,6 +27,7 @@
 //                     store page (copy /gearleaf/). /get/ then sends people to that page.
 //   release     (optional) the newest version, for a product whose downloads are in its own releasesRepo:
 //               { version: 'v1.0.0', windows: 'file name.exe' }. Without it, /download/<platform> is used.
+//   stage       (optional) how far along it is, e.g. 'Early Access Beta': a label on its cover, its page, the checkout and its notes
 //   note        (optional) small print under the buttons: what it needs, what to expect
 //   storePage   (optional) the paid store page, if it isn't /<id>/
 //   trial       (optional) for a subscription app that's free to download with a trial,
@@ -146,6 +147,7 @@ window.PRODUCTS = [
     status: 'beta',
     platforms: ['Windows'],
     summary: 'A multiplayer life sim set in a shared city. Create your own character, work jobs, run a business, buy and furnish a home and keep up with everyday needs, alone or with friends. Includes a Streamer Mode for playing live.',
+    stage: 'Early Access Beta',
     note: 'Early version for Windows 10 or 11 with a DirectX 12 graphics card. The setup file downloads about 3.5 GB more while it installs and needs about 8 GB of free space. Grown-up characters can visit bars, a casino and a cannabis shop. Windows may show an "unknown publisher" warning, because this early version isn\'t signed yet.',
     downloads: 'streetfolk',
     // The newest version: change both when a new one is out.

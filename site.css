@@ -65,6 +65,10 @@ p a.accent { color: var(--neon); }
 .cover { display: grid; place-items: center; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; background: #181d1a; color: #fff; font-size: 1.8rem; font-weight: 800; text-align: center; box-shadow: 0 0 0 1px #ffffff1c; transition: transform .2s, box-shadow .2s; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cover:hover { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--neon), 0 0 36px #39ff1466; }
+/* "Early Access Beta" and the like: on the cover, and above the name on a product's own page. */
+.stage { display: inline-block; background: var(--gold); color: #14100a; font-size: .82rem; font-weight: 800; line-height: 1.2; padding: 6px 12px; border-radius: 99px; margin-bottom: 14px; }
+.tile { position: relative; }
+.tile .stage { position: absolute; z-index: 1; top: 12px; left: 12px; max-width: calc(100% - 24px); margin: 0; pointer-events: none; }
 .tile h2 { font-size: 1.3rem; font-weight: 800; line-height: 1.25; margin-top: 20px; }
 .tile h2 a { color: #fff; }
 .tile h2 a:hover { color: var(--neon); }
@@ -125,7 +129,7 @@ p a.accent { color: var(--neon); }
   .nav nav { width: 100%; justify-content: space-between; gap: 8px; }
   .nav nav a { font-size: .92rem; white-space: nowrap; }
   .wrap { padding: 0 20px; } .head { padding: 44px 0 36px; } .head p, .notes-sub { font-size: 1.12rem; }
-  .tiles { grid-template-columns: 1fr 1fr; gap: 36px 16px; } .product-top { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 36px 16px; } .tile .stage { top: 8px; left: 8px; max-width: calc(100% - 16px); font-size: .74rem; padding: 5px 9px; white-space: nowrap; } .product-top { grid-template-columns: minmax(0, 1fr); gap: 44px; }
   .product-top { padding: 40px 0 56px; } .points { grid-template-columns: 1fr; gap: 32px; padding: 44px 0 72px; }
   .steps4 { grid-template-columns: 1fr 1fr; gap: 32px 24px; padding: 44px 0 72px; } .photo { height: 260px; } .end { height: 72px; }
   .notes-wrap { padding: 44px 20px 72px; }
