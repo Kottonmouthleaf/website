@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=3" />
   <link rel="stylesheet" href="/store.css?v=3" />
-  <link rel="stylesheet" href="/site.css?v=5" />
+  <link rel="stylesheet" href="/site.css?v=6" />
   <script defer src="/bg.js?v=1"></script>
 </head>
 <body>
@@ -61,6 +61,7 @@
         <div id="msg" class="notice err" hidden></div>
         <div><button class="btn btn-primary btn-lg" type="submit" id="go" disabled>Get it free ($0) →</button></div>
         <p class="muted small">No payment needed. We only use your email for this download and important updates about it.</p>
+        <p class="muted small" id="p-note" hidden></p>
         <p class="muted small" id="trial-note" hidden>The free trial needs no payment details and never turns into a paid plan on its own. If you choose to subscribe later, the plan renews automatically until you cancel, and you can cancel anytime online. <a href="/terms/#sales">Subscription terms</a></p>
       </form>
 
@@ -77,7 +78,7 @@
   </footer>
 
   <script src="/config.js"></script>
-  <script src="/products.js?v=17"></script>
+  <script src="/products.js?v=18"></script>
   <script src="/store.js?v=1"></script>
   <script>
   (async function () {
@@ -121,6 +122,7 @@
     const setSub = () => { $('p-sub').textContent = NAMES[$('f-platform').value] + (version ? '' : ' · newest version') + (p.trial ? '. ' + p.trial.text : ''); };
     setSub(); $('f-platform').addEventListener('change', setSub);
     $('trial-note').hidden = !p.trial;
+    $('p-note').hidden = !p.note; $('p-note').textContent = p.note || '';
     // Free or paid? The price lives in one place: worker/src/products.js.
     // A product listed there with a price above $0 is paid, so this page sends people
     // to its store checkout (PayPal) instead. Everything else is a $0 checkout here.
@@ -139,6 +141,7 @@
       const k = $('f-platform').value;
       if (fileOk) return '/files/' + p.id + '/' + encodeURIComponent(version) + '/' + encodeURIComponent(file);
       if (k === 'ios') return S.iosLink;
+      if (p.release) return '/files/' + p.id + '/' + p.release.version + '/' + p.release[k];
       return '/download/' + k;
     };
     const emailOk = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('f-email').value.trim());

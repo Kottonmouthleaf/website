@@ -25,6 +25,9 @@
 //               FREE (default): /get/ is a $0 checkout, then the download starts.
 //               PAID: add the product with a price to worker/src/products.js and give it a
 //                     store page (copy /gearleaf/). /get/ then sends people to that page.
+//   release     (optional) the newest version, for a product whose downloads are in its own releasesRepo:
+//               { version: 'v1.0.0', windows: 'file name.exe' }. Without it, /download/<platform> is used.
+//   note        (optional) small print under the buttons: what it needs, what to expect
 //   storePage   (optional) the paid store page, if it isn't /<id>/
 //   trial       (optional) for a subscription app that's free to download with a trial,
 //               e.g. { badge: 'Free trial', text: 'Free 3-day trial, then ...' }
@@ -137,11 +140,17 @@ window.PRODUCTS = [
     tagline: 'A multiplayer life sim.',
     cover: '/assets/covers/streetfolk.jpg',
     shot: { src: '/assets/shots/streetfolk.jpg' },
-    points: [['Make it yours', 'Create a character, claim a lot, then build and furnish your home.'], ['Live in the neighborhood', 'Work jobs, earn credits and keep up with everyday needs.'], ['Streamer Mode', 'Made for playing live.']],
+    points: [['Make it yours', 'Create a character, buy a home and furnish it your way.'], ['Live in the neighborhood', 'Work jobs, run a business and keep up with everyday needs.'], ['Streamer Mode', 'Made for playing live.']],
     icon: '🏘️',
     category: 'Games',
-    status: 'soon',
-    summary: 'A multiplayer life sim set in a shared neighborhood. Create your own character, claim a lot, build and furnish your home, work jobs to earn credits and keep up with everyday needs. Includes a Streamer Mode for playing live.'
+    status: 'beta',
+    platforms: ['Windows'],
+    summary: 'A multiplayer life sim set in a shared city. Create your own character, work jobs, run a business, buy and furnish a home and keep up with everyday needs, alone or with friends. Includes a Streamer Mode for playing live.',
+    note: 'Early version for Windows 10 or 11 with a DirectX 12 graphics card. The setup file downloads about 3.5 GB more while it installs and needs about 8 GB of free space. Grown-up characters can visit bars, a casino and a cannabis shop. Windows may show an "unknown publisher" warning, because this early version isn\'t signed yet.',
+    downloads: 'streetfolk',
+    // The newest version: change both when a new one is out.
+    release: { version: 'v0.8.0', windows: 'StreetFolk-Setup-0.8.0.exe' },
+    patchNotes: { releasesRepo: 'Kottonmouthleaf/streetfolk-updates' }
   },
   {
     id: 'gromwell',

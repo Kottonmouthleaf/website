@@ -79,6 +79,7 @@ p a.accent { color: var(--neon); }
 .product-top h1 { font-size: clamp(2.6rem, 4.8vw, 4.25rem); }
 .product-top .about-it { font-size: 1.2rem; color: var(--muted); margin: 18px 0 26px; }
 .beta-caption { color: var(--gold); margin-bottom: 12px; }
+.beta-note { margin-top: 14px; font-size: .9rem; opacity: .75; max-width: 60ch; }
 .platform-btns { flex-direction: row; flex-wrap: wrap; }
 .platform-btns .btn { align-self: auto; padding: 13px 20px; font-size: 1rem; }
 .links { margin-top: 22px; display: flex; gap: 24px; flex-wrap: wrap; }

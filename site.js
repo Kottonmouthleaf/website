@@ -16,11 +16,11 @@ window.SITEUI = (function () {
   // the Terms and Privacy Policy. It then serves the newest version.
   function downloadButtons(p) {
     const L = S[p.downloads] || {};
-    const keys = Object.keys(NAMES);
+    const keys = Object.keys(NAMES).filter(k => !p.release || p.release[k]);
     const on = k => L[k] && (k !== 'ios' || S.iosLink);
     const anyLive = keys.some(on), allLive = keys.every(on);
     const caption = p.trial && anyLive ? p.trial.text
-      : allLive ? '' : anyLive ? 'Free beta. Pick your platform:' : 'Invite-only beta. Apply for your platform:';
+      : p.release && anyLive ? 'Free beta' : allLive ? '' : anyLive ? 'Free beta. Pick your platform:' : 'Invite-only beta. Apply for your platform:';
     const btns = keys.map(k => {
       const name = NAMES[k];
       if (on(k)) return '<a class="btn btn-primary" href="/get/?p=' + esc(p.id) + '&amp;platform=' + k + '">Download for ' + name + '</a>';
@@ -31,7 +31,7 @@ window.SITEUI = (function () {
         '&body=' + encodeURIComponent("Hi! I'd like to join the " + p.name + ' ' + name + ' beta.\n\nName:\nUsername:\nDevice (' + name + '):\nWhy I\'d like to test ' + p.name + ':\n');
       return '<a class="btn btn-ghost" href="' + esc(href) + '">Apply for the ' + name + ' beta</a>';
     }).join('');
-    return (caption ? '<p class="beta-caption">' + esc(caption) + '</p>' : '') + '<div class="platform-btns">' + btns + '</div>';
+    return (caption ? '<p class="beta-caption">' + esc(caption) + '</p>' : '') + '<div class="platform-btns">' + btns + '</div>' + (p.note ? '<p class="beta-note">' + esc(p.note) + '</p>' : '');
   }
 
   // The full set of buttons on a product's own page.

@@ -1,7 +1,11 @@
-// /files/<product>/<version tag>/<file name>: one specific older download from Patch Notes.
+// /files/<product>/<version tag>/<file name>: one specific download: an older version from Patch
+// Notes, or the newest one of a product with a "release" in products.js.
 // The file is passed through from the product's public release page, so visitors stay on
 // this site. Only the products listed here, and only installer files, can be fetched.
-const REPOS = { leafious: 'Kottonmouthleaf/leafious-updates' };
+const REPOS = {
+  leafious: 'Kottonmouthleaf/leafious-updates',
+  streetfolk: 'Kottonmouthleaf/streetfolk-updates',
+};
 const TYPES = { exe: 'application/octet-stream', apk: 'application/vnd.android.package-archive' };
 
 const text = (body, status) => new Response(body, {

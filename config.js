@@ -24,6 +24,9 @@ window.SITE = {
     ios: false
   },
 
+  // Street Folk download (Windows only). false = no download button.
+  streetfolk: { windows: true },
+
   // iOS can't download an installer from a website. When ios is true,
   // the iOS button opens this link (your App Store or TestFlight link).
   iosLink: '',
