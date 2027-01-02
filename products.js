@@ -153,7 +153,7 @@ window.PRODUCTS = [
     // Free or paid is switched in 4Leaf Admin (Street Folk tab), not here. Paid sends people to this page.
     storePage: '/streetfolk/',
     // The newest version: change both when a new one is out.
-    release: { version: 'v0.8.1', windows: 'StreetFolk-Setup-0.8.1.exe' },
+    release: { version: 'v0.9.0', windows: 'StreetFolk-Setup-0.9.0.exe' },
     patchNotes: { releasesRepo: 'Kottonmouthleaf/streetfolk-updates' }
   },
   {
